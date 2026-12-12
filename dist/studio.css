@@ -62,7 +62,7 @@ h2 { font-size: 1rem; margin: 0; letter-spacing: -.02em; }
 .color-settings { display: grid; gap: 6px; border-top: 1px solid var(--border); padding: 11px 16px 13px; }
 .color-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 #profile-note { color: var(--muted); font-size: .84rem; }
-#net-preview[aria-pressed="true"] { color: var(--green); border-color: #526347; background: #293325; }
+#net-preview[aria-pressed="true"], [data-street-view][aria-pressed="true"] { color: var(--green); border-color: #526347; background: #293325; }
 .tools, .palette, #swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tool { background: transparent; border-color: transparent; min-height: 35px; }
 .tool[aria-pressed="true"] { color: var(--green); border-color: #526347; background: #293325; }
@@ -96,6 +96,8 @@ h2 { font-size: 1rem; margin: 0; letter-spacing: -.02em; }
 }
 .settings textarea::placeholder { color: var(--muted); }
 .examples { display: flex; flex-wrap: wrap; gap: 5px; }
+.prompt-idea { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; }
+.prompt-idea p { margin-top: 4px; font-size: .875rem; }
 .examples button { color: var(--muted); background: var(--control); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: .8rem; }
 .examples button:hover { color: var(--green); }
 .settings details { padding-top: 7px; border-top: 1px solid var(--border); }
@@ -203,6 +205,7 @@ footer strong { color: var(--text); font-weight: 600; }
 .scroll-emoji { display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 5px; margin-top: 8px; }
 .scroll-emoji button { padding: 4px; }
 #scroll-canvas { width: 100%; height: auto; aspect-ratio: 10 / 3; border-radius: 8px; border: 1px solid var(--border); }
+#canvas.street-view, #preset-preview.street-view, #scroll-canvas.street-view { width: 100%; height: auto; aspect-ratio: auto; cursor: default; touch-action: auto; }
 .scroll-preview .actions { flex-wrap: wrap; }
 @media (max-width: 760px) {
   .scroll-text { grid-template-columns: minmax(0, 1fr); }
