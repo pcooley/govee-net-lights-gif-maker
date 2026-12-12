@@ -181,3 +181,30 @@ footer strong { color: var(--text); font-weight: 600; }
   .preset-detail { grid-row: 1; }
   .preset-gallery { grid-auto-flow: column; grid-auto-columns: minmax(135px, 42%); grid-template-columns: none; overflow-x: auto; padding: 3px 3px 9px; }
 }
+
+.scroll-text { display: grid; grid-template-columns: minmax(270px, .85fr) minmax(0, 1.35fr); align-items: start; }
+.scroll-controls, .scroll-preview { padding: clamp(14px, 3vw, 22px); display: grid; gap: 10px; min-width: 0; }
+.scroll-preview { border-inline-start: 1px solid var(--border); }
+.scroll-preview h3 { margin: 0; font-size: 1rem; }
+.scroll-controls h2 { font-size: 1.2rem; }
+.scroll-controls label, .scroll-controls p, .scroll-preview p { color: var(--muted); font-size: .875rem; }
+.scroll-controls textarea {
+  padding: 9px 10px; width: 100%; min-height: 66px; resize: vertical; color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; background: #13141a;
+}
+.scroll-controls summary { cursor: pointer; color: var(--green); width: fit-content; }
+.scroll-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.scroll-fields > div { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.scroll-fields select { width: 100%; text-overflow: ellipsis; }
+.scroll-fields input[type="color"] {
+  padding: 4px; width: 100%; min-height: 36px; cursor: pointer; background: var(--control);
+  border: 1px solid var(--border); border-radius: 8px;
+}
+.scroll-emoji { display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 5px; margin-top: 8px; }
+.scroll-emoji button { padding: 4px; }
+#scroll-canvas { width: 100%; height: auto; aspect-ratio: 10 / 3; border-radius: 8px; border: 1px solid var(--border); }
+.scroll-preview .actions { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .scroll-text { grid-template-columns: minmax(0, 1fr); }
+  .scroll-preview { border-inline-start: 0; border-top: 1px solid var(--border); }
+}

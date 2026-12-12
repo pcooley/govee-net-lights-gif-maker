@@ -10,6 +10,7 @@
 <script defer src="gif.js"></script>
 <script defer src="prompt-art.js"></script>
 <script defer src="presets.js"></script>
+<script defer src="scrolling-text.js"></script>
 <script defer src="studio.js"></script>
 </head>
 <body>
@@ -28,7 +29,38 @@
     <button class="button" id="prompt-mode" type="button" aria-pressed="false" aria-controls="prompt-workflow">Create from prompt</button>
     <button class="button" id="draw-mode" type="button" aria-pressed="true" aria-controls="editor-workspace">Draw by hand</button>
     <button class="button" id="preset-mode" type="button" aria-pressed="false" aria-controls="preset-library">Browse presets</button>
+    <button class="button" id="scroll-mode" type="button" aria-pressed="false" aria-controls="scroll-text">Scrolling text</button>
   </div>
+  <section class="card scroll-text" id="scroll-text" aria-labelledby="scroll-title" hidden>
+    <div class="scroll-controls">
+      <h2 id="scroll-title">Scrolling text</h2>
+      <label for="scroll-message">Message</label>
+      <textarea id="scroll-message" rows="2" maxlength="240" spellcheck="false" aria-describedby="scroll-message-help scroll-feedback">HELLO, NEIGHBORS! ⭐</textarea>
+      <p id="scroll-message-help">Up to 80 characters. Letters display in uppercase.</p>
+      <details>
+        <summary>Add emoji</summary>
+        <div class="scroll-emoji" id="scroll-emoji" role="group" aria-label="Emoji that fit the net"></div>
+      </details>
+      <div class="scroll-fields">
+        <div><label for="scroll-color">Text color</label><input id="scroll-color" type="color" value="#fff4df"></div>
+        <div><label for="scroll-speed">Scroll speed</label><select id="scroll-speed"><option value="6">Slow</option><option value="10" selected>Steady</option><option value="15">Fast</option></select></div>
+        <div><label for="scroll-category">Effect category</label><select id="scroll-category"></select></div>
+        <div><label for="scroll-effect">Variation</label><select id="scroll-effect"></select></div>
+        <div><label for="scroll-intensity">Effect intensity</label><select id="scroll-intensity"><option value="0">Off</option><option value="1" selected>Subtle</option><option value="2">Gentle</option><option value="3">Festive</option><option value="4">Bold</option></select></div>
+      </div>
+      <p class="prompt-feedback" id="scroll-feedback" role="status"></p>
+    </div>
+    <div class="scroll-preview">
+      <h3>Net Preview</h3>
+      <canvas id="scroll-canvas" width="800" height="240" role="img" aria-label="40 by 12 LED preview of the scrolling message"></canvas>
+      <div class="actions">
+        <button class="button compact" id="scroll-play" type="button" aria-pressed="false">Play preview</button>
+        <button class="button compact" id="scroll-restart" type="button">Restart</button>
+        <button class="button accent" id="scroll-download" type="button">Download text GIF</button>
+      </div>
+      <p id="scroll-duration"></p>
+    </div>
+  </section>
   <section class="card preset-library" id="preset-library" aria-labelledby="preset-library-title" hidden>
     <div class="preset-library-heading">
       <h2 id="preset-library-title">Animation presets</h2>
