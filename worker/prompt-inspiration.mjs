@@ -2,7 +2,7 @@ import collections from '../dist/prompt-ideas.js';
 
 const seedCategories = new Map(collections.flatMap(({ category, prompts }) =>
   prompts.map(prompt => [prompt, category])));
-const model = '@cf/google/gemma-4-26b-a4b-it';
+const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const endpoint = '/api/prompt-inspiration';
 
 function json(body, status = 200, headers = {}) {
@@ -82,7 +82,7 @@ export default {
           }
         ],
         temperature: 0.85,
-        max_completion_tokens: 400
+        max_tokens: 100
       });
       const content = result.choices?.[0]?.message?.content ?? result.response;
       const idea = typeof content === 'string' ? content.trim().replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ') : '';
