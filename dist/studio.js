@@ -463,7 +463,7 @@ function undo() {
 }
 $('undo').addEventListener('click', undo);
 document.addEventListener('keydown', event => {
-  if (creationMode === 'preset') return;
+  if (creationMode === 'preset' || creationMode === 'scroll') return;
   const element = event.target;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' &&
       !element.matches('input, select, textarea, [contenteditable]')) {
@@ -558,25 +558,32 @@ function setCreationMode(mode) {
   creationMode = mode;
   const drawing = mode === 'draw';
   const browsing = mode === 'preset';
+  const scrolling = mode === 'scroll';
   const workspace = document.querySelector('.workspace');
   workspace.dataset.mode = mode;
-  workspace.hidden = browsing;
-  $('export').hidden = browsing;
+  workspace.hidden = browsing || scrolling;
+  $('export').hidden = browsing || scrolling;
   $('preset-library').hidden = !browsing;
+  $('scroll-text').hidden = !scrolling;
   $('prompt-workflow').hidden = mode !== 'prompt';
   document.querySelectorAll('[data-drawing]').forEach(control => { control.hidden = !drawing; });
   $('prompt-mode').setAttribute('aria-pressed', String(mode === 'prompt'));
   $('draw-mode').setAttribute('aria-pressed', String(drawing));
   $('preset-mode').setAttribute('aria-pressed', String(browsing));
+  $('scroll-mode').setAttribute('aria-pressed', String(scrolling));
   canvas.tabIndex = drawing ? 0 : -1;
   canvas.setAttribute('aria-label', drawing
     ? '40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool.'
     : '40 by 12 animation preview.');
-  if (browsing) {
+  if (!scrolling) stopScrollPreview();
+  if (!browsing) stopPresetPreview();
+  if (scrolling) {
+    stop();
+    refreshScrollPreview();
+  } else if (browsing) {
     stop();
     if (!selectedPreset) renderPresetCategory();
   } else {
-    stopPresetPreview();
     draw();
   }
 }
@@ -584,6 +591,7 @@ function setCreationMode(mode) {
 $('prompt-mode').addEventListener('click', () => setCreationMode('prompt'));
 $('draw-mode').addEventListener('click', () => setCreationMode('draw'));
 $('preset-mode').addEventListener('click', () => setCreationMode('preset'));
+$('scroll-mode').addEventListener('click', () => setCreationMode('scroll'));
 $('edit-imported').addEventListener('click', () => {
   setCreationMode('draw');
   canvas.focus();
@@ -844,5 +852,110 @@ function downloadAnimation(animation, frameRate, filename) {
 }
 
 $('export').addEventListener('click', () => downloadAnimation(frames, fps, gifFilename()));
+
+const scrollInput = $('scroll-message');
+const scrollCategory = $('scroll-category');
+const scrollEffect = $('scroll-effect');
+let scrollPreviewEnabled = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let scrollPreviewTimer = 0;
+let scrollIndex = 0;
+let scrollSettings;
+
+function stopScrollPreview() {
+  clearInterval(scrollPreviewTimer);
+  scrollPreviewTimer = 0;
+}
+
+function paintScrollPreview() {
+  const { message, color, effect, intensity, rate } = scrollSettings;
+  paintNet($('scroll-canvas'), buildScrollFrame(message, color, effect, intensity, rate, scrollIndex), 20);
+}
+
+function refreshScrollPreview(restart = false) {
+  stopScrollPreview();
+  const playButton = $('scroll-play');
+  const downloadButton = $('scroll-download');
+  const restartButton = $('scroll-restart');
+  playButton.setAttribute('aria-pressed', 'false');
+  playButton.textContent = 'Play preview';
+  try {
+    const color = parseInt($('scroll-color').value.slice(1), 16);
+    if (!color) throw new Error('Choose a lit text color. Black turns the LEDs off.');
+    const message = buildScrollMessage(scrollInput.value);
+    const rate = Number($('scroll-speed').value);
+    const total = scrollFrameCount(message, rate);
+    const initial = !scrollSettings;
+    scrollSettings = {
+      message, color, rate, total,
+      effect: scrollEffects[scrollCategory.value][Number(scrollEffect.value)],
+      intensity: Number($('scroll-intensity').value)
+    };
+    const showStart = scrollPreviewEnabled ? 0 : 39 - Math.floor((40 - Math.min(40, message.width)) / 2);
+    scrollIndex = restart || initial || scrollIndex >= total ? showStart : scrollIndex;
+    scrollInput.removeAttribute('aria-invalid');
+    promptFeedback('scroll-feedback', '');
+    $('scroll-duration').textContent = (total / rate).toFixed(1) + ' seconds per loop, with a one-second pause.';
+    playButton.disabled = downloadButton.disabled = restartButton.disabled = false;
+    paintScrollPreview();
+    if (scrollPreviewEnabled) {
+      playButton.setAttribute('aria-pressed', 'true');
+      playButton.textContent = 'Pause preview';
+      scrollPreviewTimer = setInterval(() => {
+        scrollIndex = (scrollIndex + 1) % total;
+        paintScrollPreview();
+      }, 1000 / rate);
+    }
+  } catch (error) {
+    scrollSettings = null;
+    scrollInput.setAttribute('aria-invalid', 'true');
+    promptFeedback('scroll-feedback', error.message, true);
+    $('scroll-duration').textContent = '';
+    playButton.disabled = downloadButton.disabled = restartButton.disabled = true;
+    paintNet($('scroll-canvas'), empty(), 20);
+  }
+}
+
+function loadScrollVariations() {
+  scrollEffect.replaceChildren(...scrollEffects[scrollCategory.value].map(([name], index) => new Option(name, index)));
+}
+
+for (const category of Object.keys(scrollEffects)) scrollCategory.add(new Option(category, category));
+loadScrollVariations();
+scrollCategory.addEventListener('change', () => {
+  loadScrollVariations();
+  refreshScrollPreview();
+});
+for (const id of ['scroll-effect', 'scroll-speed', 'scroll-intensity', 'scroll-color']) {
+  $(id).addEventListener('input', () => refreshScrollPreview());
+}
+scrollInput.addEventListener('input', () => refreshScrollPreview(true));
+
+for (const [emoji, [name]] of scrollEmoji) {
+  const button = document.createElement('button');
+  button.className = 'button compact';
+  button.type = 'button';
+  button.textContent = emoji;
+  button.setAttribute('aria-label', 'Insert ' + name);
+  button.title = name;
+  button.addEventListener('click', () => {
+    scrollInput.setRangeText(emoji, scrollInput.selectionStart, scrollInput.selectionEnd, 'end');
+    refreshScrollPreview(true);
+    scrollInput.focus();
+  });
+  $('scroll-emoji').append(button);
+}
+
+$('scroll-play').addEventListener('click', () => {
+  scrollPreviewEnabled = !scrollPreviewEnabled;
+  refreshScrollPreview();
+});
+$('scroll-restart').addEventListener('click', () => refreshScrollPreview(true));
+$('scroll-download').addEventListener('click', () => {
+  if (!scrollSettings) return;
+  const { message, color, effect, intensity, rate, total } = scrollSettings;
+  const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index));
+  const name = scrollInput.value.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().match(/[a-z0-9]+/g);
+  downloadAnimation(animation, rate, gifFilename(name?.join('-').slice(0, 44) || 'scrolling-text'));
+});
 
 refresh();
