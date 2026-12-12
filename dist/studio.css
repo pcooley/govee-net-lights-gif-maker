@@ -135,3 +135,24 @@ footer strong { color: var(--text); font-weight: 600; }
   .card-heading, .canvas-tools, .color-settings { padding-inline: 10px; }
   .tool { padding-inline: 8px; }
 }
+
+[hidden] { display: none !important; }
+.creation-modes { flex-wrap: wrap; margin-bottom: 16px; }
+.creation-modes [aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+.prompt-steps { display: grid; gap: 14px; margin: 0; padding-inline-start: 1.4em; }
+.prompt-step { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.prompt-step:last-child { border-bottom: 0; padding-bottom: 0; }
+.prompt-step h3 { margin: 0 0 8px; font-size: .95rem; }
+.prompt-step > :not(h3) + * { margin-top: 8px; }
+.prompt-step > p { font-size: .875rem; }
+.examples a { color: var(--green); font-size: .875rem; }
+.workspace[data-mode="prompt"] #canvas { cursor: default; touch-action: auto; }
+@media (min-width: 851px) {
+  .workspace[data-mode="prompt"] {
+    grid-template-columns: minmax(270px, 360px) minmax(0, 1fr);
+    grid-template-areas: "sidebar editor" "sidebar timeline";
+  }
+}
+@media (max-width: 850px) {
+  .workspace[data-mode="prompt"] .sidebar { order: -1; grid-template-columns: minmax(0, 1fr); }
+}

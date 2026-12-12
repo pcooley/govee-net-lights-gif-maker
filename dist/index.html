@@ -23,16 +23,20 @@
   <section class="intro" aria-labelledby="title">
     <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p>Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p></div>
   </section>
-  <div class="workspace">
+  <div class="creation-modes actions" role="group" aria-label="How to create">
+    <button class="button" id="prompt-mode" type="button" aria-pressed="false">Create from prompt</button>
+    <button class="button" id="draw-mode" type="button" aria-pressed="true">Draw by hand</button>
+  </div>
+  <div class="workspace" data-mode="draw">
     <section class="card editor" aria-labelledby="canvas-title">
       <div class="card-heading">
         <div><h2 id="canvas-title">Canvas</h2><span class="metadata">40 × 12 pixels</span></div>
-        <div class="actions"><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="undo" class="button compact" type="button" disabled>↶ Undo</button><button id="clear" class="button compact" type="button">Clear</button></div>
+        <div class="actions" data-drawing><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="undo" class="button compact" type="button" disabled>↶ Undo</button><button id="clear" class="button compact" type="button">Clear</button></div>
       </div>
       <div class="stage">
         <canvas id="canvas" width="800" height="240" tabindex="0" aria-label="40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool."></canvas>
       </div>
-      <div class="canvas-tools">
+      <div class="canvas-tools" data-drawing>
         <div class="tools" aria-label="Drawing tools">
           <button class="tool" data-tool="draw" aria-pressed="true" type="button">✎ Draw</button>
           <button class="tool" data-tool="erase" aria-pressed="false" type="button">◇ Erase</button>
@@ -51,19 +55,63 @@
       </div>
     </section>
     <aside class="sidebar" aria-label="Art and animation settings">
-      <section class="card settings" aria-labelledby="generate-title">
-        <h2 id="generate-title"><span class="section-icon" aria-hidden="true">✦</span> Generate art</h2>
-        <form id="prompt-form">
-          <label for="art-prompt">Describe your scene</label>
-          <textarea id="art-prompt" aria-describedby="prompt-feedback" maxlength="280" rows="3" placeholder="A pink moon over purple mountains"></textarea>
-          <button class="button wide accent" id="generate-prompt" type="submit">Generate from prompt</button>
-          <p id="prompt-feedback" class="prompt-feedback" role="status"></p>
-        </form>
-        <div class="examples" aria-label="Example prompts">
-          <button type="button" data-example="A pink moon over purple mountains with stars">Moonrise</button>
-          <button type="button" data-example="Two orange pumpkins and a white ghost">Halloween</button>
-          <button type="button" data-example="A blue ocean with a yellow sailboat">Sailboat</button>
-        </div>
+      <section class="card settings" id="prompt-workflow" aria-labelledby="generate-title" hidden>
+        <h2 id="generate-title">Create an animation with a prompt</h2>
+        <ol class="prompt-steps">
+          <li class="prompt-step">
+            <h3>Describe your animation</h3>
+            <form id="prompt-form">
+              <label for="art-prompt">What should appear and how should it move?</label>
+              <textarea id="art-prompt" maxlength="280" rows="3" placeholder="A red sleigh flies left while white snow falls"></textarea>
+              <div class="examples" aria-label="Example prompts">
+                <button type="button" data-example="A pink moon rises over purple mountains while stars twinkle">Moonrise</button>
+                <button type="button" data-example="Two orange pumpkins glow while a white ghost floats past">Halloween</button>
+                <button type="button" data-example="A yellow sailboat sails left over blue waves">Sailboat</button>
+              </div>
+              <button class="button compact" id="generate-prompt" type="submit">Generate starter frame</button>
+              <p id="prompt-feedback" class="prompt-feedback" role="status"></p>
+            </form>
+          </li>
+          <li class="prompt-step">
+            <h3>Build the AI prompt</h3>
+            <label for="chat-frames">Animation frames</label>
+            <select id="chat-frames"><option value="4">4 frames</option><option value="8" selected>8 frames</option><option value="12">12 frames</option></select>
+            <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
+            <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
+            <p id="copy-feedback" class="prompt-feedback" role="status"></p>
+            <textarea id="built-prompt" aria-label="Generated AI prompt" rows="4" readonly hidden></textarea>
+          </li>
+          <li class="prompt-step" id="run-prompt-step" hidden>
+            <h3>Run it in your AI chat</h3>
+            <p>Paste the prompt into ChatGPT, Claude, or Gemini. Send it, then copy the full JSON response.</p>
+            <div class="examples" aria-label="Open an AI chat">
+              <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
+              <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>
+              <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a>
+            </div>
+          </li>
+          <li class="prompt-step" id="import-prompt-step" hidden>
+            <h3>Import the response</h3>
+            <label for="art-data">AI response</label>
+            <textarea id="art-data" rows="4" placeholder="Paste the full JSON response"></textarea>
+            <button type="button" class="button wide" id="check-art">Check response</button>
+            <p id="import-feedback" class="prompt-feedback" role="status"></p>
+          </li>
+          <li class="prompt-step" id="apply-prompt-step" hidden>
+            <h3>Generate animation</h3>
+            <label for="import-placement">Where should the frames go?</label>
+            <select id="import-placement"><option value="append">Add to timeline</option><option value="replace">Replace animation</option></select>
+            <button type="button" class="button wide accent" id="load-art">Generate animation</button>
+            <p id="apply-feedback" class="prompt-feedback" role="status"></p>
+            <button type="button" class="button compact" id="edit-imported" hidden>Edit frames</button>
+          </li>
+        </ol>
+      </section>
+      <section class="card settings" aria-labelledby="animate-title" data-drawing>
+        <h2 id="animate-title"><span class="section-icon purple" aria-hidden="true">▶</span> Animate art</h2>
+        <label for="effect">Motion</label>
+        <select id="effect"><option value="snow">Falling snow</option><option value="twinkle">Twinkle</option><option value="scroll">Scroll left</option><option value="pulse">Pulse</option></select>
+        <button class="button wide" id="animate" type="button">Add animation frames</button>
         <details>
           <summary>Presets</summary>
           <div class="detail-body">
@@ -72,26 +120,6 @@
             <button class="button wide" id="generate" type="button">Generate variation</button>
           </div>
         </details>
-        <details id="custom-art">
-          <summary>Custom art and animation with ChatGPT</summary>
-          <div class="detail-body">
-            <p>Describe your scene and what should move above. Paste the copied prompt into ChatGPT, then paste its JSON below.</p>
-            <label for="chat-frames">Animation frames</label>
-            <select id="chat-frames"><option value="4">4 frames</option><option value="8" selected>8 frames</option><option value="12">12 frames</option></select>
-            <button type="button" class="button wide accent" id="copy-animation">Copy animation prompt</button>
-            <button type="button" class="button wide" id="copy-art">Copy still-image prompt</button>
-            <label for="art-data">Pixel data</label>
-            <textarea id="art-data" rows="3" placeholder="Paste ChatGPT’s JSON"></textarea>
-            <button type="button" class="button wide" id="load-art">Load at selected frame</button>
-            <p id="import-feedback" class="prompt-feedback" role="status"></p>
-          </div>
-        </details>
-      </section>
-      <section class="card settings" aria-labelledby="animate-title">
-        <h2 id="animate-title"><span class="section-icon purple" aria-hidden="true">▶</span> Animate art</h2>
-        <label for="effect">Motion</label>
-        <select id="effect"><option value="snow">Falling snow</option><option value="twinkle">Twinkle</option><option value="scroll">Scroll left</option><option value="pulse">Pulse</option></select>
-        <button class="button wide" id="animate" type="button">Add animation frames</button>
       </section>
     </aside>
     <section class="card timeline" aria-labelledby="timeline-title">
@@ -104,7 +132,7 @@
       </div>
       <div class="timeline-body">
         <div id="frames" class="frames" aria-label="Animation frames"></div>
-        <div class="actions frame-actions">
+        <div class="actions frame-actions" data-drawing>
           <button id="add" class="button compact" type="button">＋ Blank frame</button>
           <button id="duplicate" class="button compact" type="button">Duplicate</button>
           <button id="delete" class="button compact" type="button">Delete</button>
