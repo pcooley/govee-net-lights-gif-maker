@@ -9,8 +9,10 @@
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
 <script defer src="prompt-art.js"></script>
+<script defer src="prompt-ideas.js"></script>
 <script defer src="presets.js"></script>
 <script defer src="scrolling-text.js"></script>
+<script defer src="street-preview.js"></script>
 <script defer src="studio.js"></script>
 </head>
 <body>
@@ -26,10 +28,10 @@
     <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p>Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p></div>
   </section>
   <div class="creation-modes actions" role="group" aria-label="How to create">
-    <button class="button" id="prompt-mode" type="button" aria-pressed="false" aria-controls="prompt-workflow">Create from prompt</button>
-    <button class="button" id="draw-mode" type="button" aria-pressed="true" aria-controls="editor-workspace">Draw by hand</button>
+    <button class="button" id="prompt-mode" type="button" aria-pressed="true" aria-controls="prompt-workflow">Create from prompt</button>
     <button class="button" id="preset-mode" type="button" aria-pressed="false" aria-controls="preset-library">Browse presets</button>
     <button class="button" id="scroll-mode" type="button" aria-pressed="false" aria-controls="scroll-text">Scrolling text</button>
+    <button class="button" id="draw-mode" type="button" aria-pressed="false" aria-controls="editor-workspace">Draw by hand</button>
   </div>
   <section class="card scroll-text" id="scroll-text" aria-labelledby="scroll-title" hidden>
     <div class="scroll-controls">
@@ -56,6 +58,7 @@
       <div class="actions">
         <button class="button compact" id="scroll-play" type="button" aria-pressed="false">Play preview</button>
         <button class="button compact" id="scroll-restart" type="button">Restart</button>
+        <button class="button compact" data-street-view="scroll-canvas" aria-controls="scroll-canvas" type="button" aria-pressed="false">Street View</button>
         <button class="button accent" id="scroll-download" type="button">Download text GIF</button>
       </div>
       <p id="scroll-duration"></p>
@@ -75,6 +78,7 @@
         <canvas id="preset-preview" width="400" height="120" role="img" aria-labelledby="preset-title" aria-describedby="preset-description"></canvas>
         <div class="actions preset-actions">
           <button class="button compact" id="preset-play" type="button" aria-pressed="false">Play preview</button>
+          <button class="button compact" data-street-view="preset-preview" aria-controls="preset-preview" type="button" aria-pressed="false">Street View</button>
           <button class="button compact" id="preset-download" type="button">Download preset GIF</button>
         </div>
         <label for="preset-placement">Use in your project</label>
@@ -84,16 +88,16 @@
       </div>
     </div>
   </section>
-  <div class="workspace" id="editor-workspace" data-mode="draw">
+  <div class="workspace" id="editor-workspace" data-mode="prompt">
     <section class="card editor" aria-labelledby="canvas-title">
       <div class="card-heading">
         <div><h2 id="canvas-title">Canvas</h2><span class="metadata">40 × 12 pixels</span></div>
-        <div class="actions" data-drawing><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="undo" class="button compact" type="button" disabled>↶ Undo</button><button id="clear" class="button compact" type="button">Clear</button></div>
+        <div class="actions" data-drawing hidden><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="undo" class="button compact" type="button" disabled>↶ Undo</button><button id="clear" class="button compact" type="button">Clear</button></div>
       </div>
       <div class="stage">
-        <canvas id="canvas" width="800" height="240" tabindex="0" aria-label="40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool."></canvas>
+        <canvas id="canvas" width="800" height="240" tabindex="-1" aria-label="40 by 12 animation preview."></canvas>
       </div>
-      <div class="canvas-tools" data-drawing>
+      <div class="canvas-tools" data-drawing hidden>
         <div class="tools" aria-label="Drawing tools">
           <button class="tool" data-tool="draw" aria-pressed="true" type="button">✎ Draw</button>
           <button class="tool" data-tool="erase" aria-pressed="false" type="button">◇ Erase</button>
@@ -107,23 +111,32 @@
       <div class="color-settings">
         <div class="color-controls">
           <button id="net-preview" class="button compact" type="button" aria-pressed="false" aria-describedby="profile-note">Net Preview</button>
+          <button class="button compact" data-street-view="canvas" aria-controls="canvas" type="button" aria-pressed="false">Street View</button>
         </div>
         <p id="profile-note">Preview the H6811’s LED dots, glow, and estimated playback colors.</p>
       </div>
     </section>
     <aside class="sidebar" aria-label="Art and animation settings">
-      <section class="card settings" id="prompt-workflow" aria-labelledby="generate-title" hidden>
+      <section class="card settings" id="prompt-workflow" aria-labelledby="generate-title">
         <h2 id="generate-title">Create an animation with a prompt</h2>
+        <p>Start with an idea below or describe your own. Copy the AI prompt into ChatGPT, Claude, or Gemini, then bring the response back here to generate your animation.</p>
         <ol class="prompt-steps">
           <li class="prompt-step">
             <h3>Describe your animation</h3>
             <form id="prompt-form">
               <label for="art-prompt">What should appear and how should it move?</label>
-              <textarea id="art-prompt" maxlength="280" rows="3" placeholder="A red sleigh flies left while white snow falls"></textarea>
-              <div class="examples" aria-label="Example prompts">
-                <button type="button" data-example="A pink moon rises over purple mountains while stars twinkle">Moonrise</button>
-                <button type="button" data-example="Two orange pumpkins glow while a white ghost floats past">Halloween</button>
-                <button type="button" data-example="A yellow sailboat sails left over blue waves">Sailboat</button>
+              <textarea id="art-prompt" maxlength="280" rows="3" placeholder="Describe the scene and what should move"></textarea>
+              <div class="prompt-idea">
+                <div aria-live="polite">
+                  <span class="metadata" id="prompt-idea-category"></span>
+                  <p id="prompt-idea-text"></p>
+                </div>
+                <div class="examples" aria-label="Example prompt actions">
+                  <button type="button" id="use-prompt-idea">Use example</button>
+                  <button type="button" id="next-prompt-idea">Another idea</button>
+                  <button type="button" id="generate-prompt-idea">Ask AI to Generate a new idea</button>
+                </div>
+                <p class="prompt-feedback" id="prompt-idea-feedback" role="status"></p>
               </div>
               <button class="button compact" id="generate-prompt" type="submit">Generate starter frame</button>
               <p id="prompt-feedback" class="prompt-feedback" role="status"></p>
@@ -164,7 +177,7 @@
           </li>
         </ol>
       </section>
-      <section class="card settings" aria-labelledby="animate-title" data-drawing>
+      <section class="card settings" aria-labelledby="animate-title" data-drawing hidden>
         <h2 id="animate-title"><span class="section-icon purple" aria-hidden="true">▶</span> Animate art</h2>
         <label for="effect">Motion</label>
         <select id="effect"><option value="snow">Falling snow</option><option value="twinkle">Twinkle</option><option value="scroll">Scroll left</option><option value="pulse">Pulse</option></select>
@@ -189,7 +202,7 @@
       </div>
       <div class="timeline-body">
         <div id="frames" class="frames" aria-label="Animation frames"></div>
-        <div class="actions frame-actions" data-drawing>
+        <div class="actions frame-actions" data-drawing hidden>
           <button id="add" class="button compact" type="button">＋ Blank frame</button>
           <button id="duplicate" class="button compact" type="button">Duplicate</button>
           <button id="delete" class="button compact" type="button">Delete</button>
