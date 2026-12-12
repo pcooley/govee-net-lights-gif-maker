@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
 <script defer src="prompt-art.js"></script>
+<script defer src="presets.js"></script>
 <script defer src="studio.js"></script>
 </head>
 <body>
@@ -24,10 +25,34 @@
     <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p>Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p></div>
   </section>
   <div class="creation-modes actions" role="group" aria-label="How to create">
-    <button class="button" id="prompt-mode" type="button" aria-pressed="false">Create from prompt</button>
-    <button class="button" id="draw-mode" type="button" aria-pressed="true">Draw by hand</button>
+    <button class="button" id="prompt-mode" type="button" aria-pressed="false" aria-controls="prompt-workflow">Create from prompt</button>
+    <button class="button" id="draw-mode" type="button" aria-pressed="true" aria-controls="editor-workspace">Draw by hand</button>
+    <button class="button" id="preset-mode" type="button" aria-pressed="false" aria-controls="preset-library">Browse presets</button>
   </div>
-  <div class="workspace" data-mode="draw">
+  <section class="card preset-library" id="preset-library" aria-labelledby="preset-library-title" hidden>
+    <div class="preset-library-heading">
+      <h2 id="preset-library-title">Animation presets</h2>
+      <label for="preset-category">Category</label>
+      <select id="preset-category"></select>
+    </div>
+    <div class="preset-library-body">
+      <div class="preset-gallery" id="preset-gallery" role="group" aria-label="Animations in this category"></div>
+      <div class="preset-detail">
+        <h3 id="preset-title"></h3>
+        <p id="preset-description"></p>
+        <canvas id="preset-preview" width="400" height="120" role="img" aria-labelledby="preset-title" aria-describedby="preset-description"></canvas>
+        <div class="actions preset-actions">
+          <button class="button compact" id="preset-play" type="button" aria-pressed="false">Play preview</button>
+          <button class="button compact" id="preset-download" type="button">Download preset GIF</button>
+        </div>
+        <label for="preset-placement">Use in your project</label>
+        <select id="preset-placement"><option value="append">Add to timeline</option><option value="replace">Replace animation</option></select>
+        <button class="button accent" id="preset-load" type="button">Add preset</button>
+        <p id="preset-feedback" class="prompt-feedback" role="status"></p>
+      </div>
+    </div>
+  </section>
+  <div class="workspace" id="editor-workspace" data-mode="draw">
     <section class="card editor" aria-labelledby="canvas-title">
       <div class="card-heading">
         <div><h2 id="canvas-title">Canvas</h2><span class="metadata">40 × 12 pixels</span></div>
@@ -113,7 +138,7 @@
         <select id="effect"><option value="snow">Falling snow</option><option value="twinkle">Twinkle</option><option value="scroll">Scroll left</option><option value="pulse">Pulse</option></select>
         <button class="button wide" id="animate" type="button">Add animation frames</button>
         <details>
-          <summary>Presets</summary>
+          <summary>Starter drawings</summary>
           <div class="detail-body">
             <label for="theme">Design</label>
             <select id="theme"><option value="aurora">Northern lights</option><option value="snow">Snowy evergreens</option><option value="pumpkin">Jack-o’-lanterns</option><option value="candy">Candy cane stripes</option><option value="fire">Fireplace</option><option value="stars">Star field</option></select>
