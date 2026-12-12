@@ -210,7 +210,7 @@ function paintNet(target, frame, scale) {
   paintLedDots(context, frame, scale);
 }
 
-function paintLedDots(context, frame, scale, left = 0, top = 0, showOff = true) {
+function paintLedDots(context, frame, scale, left = 0, top = 0, showOff = true, brighter = false) {
   const colors = new Map();
   frame.forEach((color, index) => {
     const x = left + (index % WIDTH + 0.5) * scale;
@@ -224,15 +224,19 @@ function paintLedDots(context, frame, scale, left = 0, top = 0, showOff = true) 
       return;
     }
 
-    if (!colors.has(color)) colors.set(color, ledPreviewColor(color));
+    if (!colors.has(color)) {
+      const rgb = ledPreviewColor(color);
+      const gain = brighter ? Math.max(1, Math.min(1.35, 255 / Math.max(...rgb))) : 1;
+      colors.set(color, rgb.map(channel => Math.round(channel * gain)));
+    }
     const rgb = colors.get(color);
     const core = rgb.map(channel => Math.round(channel * 0.82 + Math.max(...rgb) * 0.18));
-    const radius = scale * 0.48;
+    const radius = scale * (brighter ? 0.50 : 0.48);
     const glow = context.createRadialGradient(x, y, 0, x, y, radius);
     glow.addColorStop(0, `rgb(${core.join(',')})`);
     glow.addColorStop(0.19, `rgba(${rgb.join(',')},0.96)`);
-    glow.addColorStop(0.32, `rgba(${rgb.join(',')},0.35)`);
-    glow.addColorStop(0.64, `rgba(${rgb.join(',')},0.09)`);
+    glow.addColorStop(0.32, `rgba(${rgb.join(',')},${brighter ? 0.64 : 0.35})`);
+    glow.addColorStop(0.64, `rgba(${rgb.join(',')},${brighter ? 0.18 : 0.09})`);
     glow.addColorStop(1, `rgba(${rgb.join(',')},0)`);
     context.fillStyle = glow;
     context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
