@@ -61,7 +61,7 @@ h2 { font-size: 1rem; margin: 0; letter-spacing: -.02em; }
 .canvas-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 16px 15px; }
 .color-settings { display: grid; gap: 6px; border-top: 1px solid var(--border); padding: 11px 16px 13px; }
 .color-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
-.color-controls label, #profile-note { color: var(--muted); font-size: .84rem; }
+#profile-note { color: var(--muted); font-size: .84rem; }
 #net-preview[aria-pressed="true"] { color: var(--green); border-color: #526347; background: #293325; }
 .tools, .palette, #swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tool { background: transparent; border-color: transparent; min-height: 35px; }
