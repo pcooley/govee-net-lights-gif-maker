@@ -77,11 +77,20 @@ h2 { font-size: 1rem; margin: 0; letter-spacing: -.02em; }
 .section-icon { color: var(--green); }
 .section-icon.purple { color: var(--purple); }
 .settings label, .speed { color: var(--muted); font-size: .875rem; }
-#prompt-form, .detail-body { display: grid; gap: 8px; }
+.prompt-description, .detail-body { display: grid; gap: 8px; }
 .detail-body { padding-top: 9px; }
 .detail-body > p, .prompt-feedback { font-size: .84rem; }
 .prompt-feedback:empty { display: none; }
 .prompt-feedback[data-error="true"] { color: #ffaaa9; }
+#chat-frames {
+  width: 6rem;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+}
 .settings textarea {
   display: block;
   width: 100%;

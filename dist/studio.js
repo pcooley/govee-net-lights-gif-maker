@@ -501,20 +501,6 @@ function hasBlankPlaceholder() {
   return frames.length === 1 && !frameNames[0] && !frames[0].some(Boolean);
 }
 
-function applyPromptFrame(frame, description) {
-  const start = hasBlankPlaceholder() ? 0 : frames.length;
-  if (start === LIMIT) {
-    promptFeedback('prompt-feedback', 'The timeline is full. Remove a frame to add a starter frame.', true);
-    return false;
-  }
-  change('Added a starter frame.', () => {
-    frames.splice(start, frames.length - start, frame);
-    frameNames.splice(start, frameNames.length - start, description);
-    selected = start;
-  }, true);
-  return true;
-}
-
 const pickPromptIdea = createPromptIdeaPicker();
 const pickInspirationSeed = createPromptIdeaPicker();
 const artPrompt = $('art-prompt');
@@ -542,7 +528,6 @@ $('next-prompt-idea').addEventListener('click', () => {
 });
 usePromptIdea.addEventListener('click', () => {
   artPrompt.value = promptIdea.prompt;
-  promptFeedback('prompt-feedback', '');
   syncPromptIdeaAction();
   artPrompt.focus();
 });
@@ -577,51 +562,6 @@ generatePromptIdea.addEventListener('click', async () => {
     inspirationRequest = undefined;
     generatePromptIdea.disabled = false;
   }
-});
-
-$('prompt-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const description = $('art-prompt').value.trim();
-  if (!description) {
-    promptFeedback('prompt-feedback', 'Describe a scene or choose an example.', true);
-    $('art-prompt').focus();
-    return;
-  }
-  const subjects = findPromptSubjects(description);
-  if (subjects.length) {
-    if (applyPromptFrame(makePromptFrame(subjects, description, ++seed), description)) {
-      const elements = [...new Set(subjects.map(subject => subject.name))];
-      promptFeedback('prompt-feedback', 'Drew ' + elements.join(', ') + '. Use the guided AI prompt to create custom motion.');
-    }
-    return;
-  }
-
-  const button = $('generate-prompt');
-  button.disabled = true;
-  const target = current();
-  const previousPixels = target.join();
-  let session;
-  try {
-    if (typeof LanguageModel !== 'undefined' && await LanguageModel.availability() === 'available') {
-      promptFeedback('prompt-feedback', 'Generating with your browser’s on-device model…');
-      session = await LanguageModel.create();
-      const [frame] = loadPromptArt(await session.prompt(chatArtPrompt(description)));
-      if (current() === target && previousPixels === target.join()) {
-        if (applyPromptFrame(frame, description)) {
-          promptFeedback('prompt-feedback', 'On-device art is ready to edit.');
-        }
-      } else {
-        promptFeedback('prompt-feedback', 'The selected frame changed while generating. Generate again to apply art there.', true);
-      }
-      return;
-    }
-  } catch (_) {
-    // The custom-art import remains available if the browser model fails.
-  } finally {
-    session?.destroy();
-    button.disabled = false;
-  }
-  promptFeedback('prompt-feedback', 'Try subjects like cats, rockets, or trees, or copy an AI prompt in step 2.', true);
 });
 
 function syncEditorCanvasLabel() {
@@ -793,24 +733,35 @@ async function copyChatPrompt(frameCount) {
 }
 
 $('copy-art').addEventListener('click', () => copyChatPrompt(1));
-$('copy-animation').addEventListener('click', () => copyChatPrompt(Number($('chat-frames').value)));
+$('copy-animation').addEventListener('click', () => {
+  const count = $('chat-frames');
+  if (count.reportValidity()) copyChatPrompt(count.valueAsNumber);
+});
 
 let checkedFrames = null;
+const artData = $('art-data');
 
-$('art-data').addEventListener('input', () => {
+function resetCheckedArt() {
   checkedFrames = null;
   $('apply-prompt-step').hidden = true;
   promptFeedback('import-feedback', '');
+  promptFeedback('apply-feedback', '');
+}
+
+artData.addEventListener('input', resetCheckedArt);
+$('clear-art').addEventListener('click', () => {
+  artData.value = '';
+  resetCheckedArt();
+  artData.focus();
 });
 
 $('check-art').addEventListener('click', () => {
   try {
-    checkedFrames = loadPromptArt($('art-data').value);
+    checkedFrames = loadPromptArt(artData.value);
     const count = checkedFrames.length;
     const kind = count === 1 ? 'frame' : 'frames';
     promptFeedback('import-feedback', count + ' valid 40 × 12 ' + kind + ' ready to import.');
-    $('load-art').disabled = false;
-    $('load-art').textContent = count === 1 ? 'Add still image' : 'Generate animation';
+    $('import-actions').hidden = false;
     $('edit-imported').hidden = true;
     $('apply-prompt-step').hidden = false;
     promptFeedback('apply-feedback', '');
@@ -822,13 +773,12 @@ $('check-art').addEventListener('click', () => {
   }
 });
 
-$('load-art').addEventListener('click', () => {
+function importCheckedArt(replace) {
   if (!checkedFrames) return;
-  const replace = $('import-placement').value === 'replace';
   const start = replace || hasBlankPlaceholder() ? 0 : frames.length;
   const count = checkedFrames.length;
   if (start + count > LIMIT) {
-    promptFeedback('apply-feedback', 'The timeline holds up to ' + LIMIT + ' frames. Remove some frames or choose Replace animation.', true);
+    promptFeedback('apply-feedback', 'The timeline holds up to ' + LIMIT + ' frames. Delete some frames or choose Remove existing frames and import.', true);
     return;
   }
 
@@ -840,10 +790,13 @@ $('load-art').addEventListener('click', () => {
     selected = start;
   }, true);
   checkedFrames = null;
-  $('load-art').disabled = true;
+  $('import-actions').hidden = true;
   $('edit-imported').hidden = false;
   promptFeedback('apply-feedback', message + ' Play the timeline or edit the frames by hand.');
-});
+}
+
+$('load-art').addEventListener('click', () => importCheckedArt(false));
+$('replace-art').addEventListener('click', () => importCheckedArt(true));
 
 $('generate').addEventListener('click', () => {
   const theme = $('theme');

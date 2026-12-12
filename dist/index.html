@@ -92,7 +92,7 @@
     <section class="card editor" aria-labelledby="canvas-title">
       <div class="card-heading">
         <div><h2 id="canvas-title">Canvas</h2><span class="metadata">40 × 12 pixels</span></div>
-        <div class="actions" data-drawing hidden><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="undo" class="button compact" type="button" disabled>↶ Undo</button><button id="clear" class="button compact" type="button">Clear</button></div>
+        <div class="actions" data-drawing hidden><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="clear" class="button compact" type="button">Clear</button></div>
       </div>
       <div class="stage">
         <canvas id="canvas" width="800" height="240" tabindex="-1" aria-label="40 by 12 animation preview."></canvas>
@@ -123,7 +123,7 @@
         <ol class="prompt-steps">
           <li class="prompt-step">
             <h3>Describe your animation</h3>
-            <form id="prompt-form">
+            <div class="prompt-description">
               <label for="art-prompt">What should appear and how should it move?</label>
               <textarea id="art-prompt" maxlength="280" rows="3" placeholder="Describe the scene and what should move"></textarea>
               <div class="prompt-idea">
@@ -138,14 +138,13 @@
                 </div>
                 <p class="prompt-feedback" id="prompt-idea-feedback" role="status"></p>
               </div>
-              <button class="button compact" id="generate-prompt" type="submit">Generate starter frame</button>
-              <p id="prompt-feedback" class="prompt-feedback" role="status"></p>
-            </form>
+            </div>
           </li>
           <li class="prompt-step">
             <h3>Build the AI prompt</h3>
             <label for="chat-frames">Animation frames</label>
-            <select id="chat-frames"><option value="4">4 frames</option><option value="8" selected>8 frames</option><option value="12">12 frames</option></select>
+            <input id="chat-frames" type="number" min="2" max="60" step="1" value="8" required aria-describedby="chat-frame-range">
+            <p id="chat-frame-range" class="metadata">Choose 2–60 frames.</p>
             <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
             <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
             <p id="copy-feedback" class="prompt-feedback" role="status"></p>
@@ -162,16 +161,19 @@
           </li>
           <li class="prompt-step" id="import-prompt-step" hidden>
             <h3>Import the response</h3>
-            <label for="art-data">AI response</label>
+            <label for="art-data">AI response JSON</label>
             <textarea id="art-data" rows="4" placeholder="Paste the full JSON response"></textarea>
             <button type="button" class="button wide" id="check-art">Check response</button>
+            <button type="button" class="button compact" id="clear-art">Clear JSON</button>
             <p id="import-feedback" class="prompt-feedback" role="status"></p>
           </li>
           <li class="prompt-step" id="apply-prompt-step" hidden>
             <h3>Generate animation</h3>
-            <label for="import-placement">Where should the frames go?</label>
-            <select id="import-placement"><option value="append">Add to timeline</option><option value="replace">Replace animation</option></select>
-            <button type="button" class="button wide accent" id="load-art">Generate animation</button>
+            <div id="import-actions" class="prompt-description">
+              <p id="import-question">Remove all existing frames before adding the new ones?</p>
+              <button type="button" class="button wide accent" id="load-art">Keep existing frames and append</button>
+              <button type="button" class="button wide" id="replace-art">Remove existing frames and import</button>
+            </div>
             <p id="apply-feedback" class="prompt-feedback" role="status"></p>
             <button type="button" class="button compact" id="edit-imported" hidden>Edit frames</button>
           </li>
@@ -202,11 +204,12 @@
       </div>
       <div class="timeline-body">
         <div id="frames" class="frames" aria-label="Animation frames"></div>
-        <div class="actions frame-actions" data-drawing hidden>
+        <div class="actions frame-actions">
           <button id="add" class="button compact" type="button">＋ Blank frame</button>
-          <button id="duplicate" class="button compact" type="button">Duplicate</button>
-          <button id="delete" class="button compact" type="button">Delete</button>
-          <button id="delete-all" class="button compact" type="button">Delete all</button>
+          <button id="duplicate" class="button compact" type="button">Duplicate frame</button>
+          <button id="delete" class="button compact" type="button">Delete frame</button>
+          <button id="delete-all" class="button compact" type="button">Delete all frames</button>
+          <button id="undo" class="button compact" type="button" disabled>↶ Undo</button>
         </div>
       </div>
     </section>
