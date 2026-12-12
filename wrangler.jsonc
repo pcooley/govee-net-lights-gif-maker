@@ -2,6 +2,7 @@
   "$schema": "https://developers.cloudflare.com/api/schemas/wrangler.json",
   "name": "govee-net-lights-gif-maker",
   "compatibility_date": "2026-12-11",
+  "previews": {},
   "assets": {
     "directory": "./dist"
   }

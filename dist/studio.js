@@ -140,6 +140,7 @@ let frameNames = frames.map((_, index) => {
 let selected = Number.isInteger(project.selected) && frames[project.selected] ? project.selected : 0;
 let fps = [2, 4, 6, 8, 10, 12, 15, 20].includes(project.fps) ? project.fps : 6;
 let netPreview = false;
+let creationMode = 'draw';
 let tool = 'draw';
 let ink = colors[0][1];
 let grid = true;
@@ -255,7 +256,7 @@ function paintCanvas(target, frame, scale, showGrid) {
 function draw() {
   const frame = frames[playback ? playbackFrame : selected];
   if (netPreview) paintNet(frame, 20);
-  else paintCanvas(canvas, frame, 20, grid && !playback);
+  else paintCanvas(canvas, frame, 20, grid && !playback && creationMode === 'draw');
   if (keyboard && !playback && document.activeElement === canvas) {
     context.strokeStyle = '#ffffff';
     context.lineWidth = 2;
@@ -348,6 +349,7 @@ function cell(event) {
 }
 
 canvas.addEventListener('pointerdown', event => {
+  if (creationMode !== 'draw') return;
   if (event.button !== 0 || pointer) return;
   stop();
   remember();
@@ -380,6 +382,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 canvas.addEventListener('blur', draw);
 canvas.addEventListener('keydown', event => {
+  if (creationMode !== 'draw') return;
   const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (!directions[event.key] && event.key !== ' ' && event.key !== 'Enter') return;
   event.preventDefault();
@@ -478,11 +481,22 @@ function promptFeedback(id, message, error = false) {
   feedback.dataset.error = String(error);
 }
 
-function applyPromptFrame(frame, description, message) {
-  change(message, () => {
-    frames[selected] = frame;
-    frameNames[selected] = description;
-  });
+function hasBlankPlaceholder() {
+  return frames.length === 1 && !frameNames[0] && !frames[0].some(Boolean);
+}
+
+function applyPromptFrame(frame, description) {
+  const start = hasBlankPlaceholder() ? 0 : frames.length;
+  if (start === LIMIT) {
+    promptFeedback('prompt-feedback', 'The timeline is full. Remove a frame to add a starter frame.', true);
+    return false;
+  }
+  change('Added a starter frame.', () => {
+    frames.splice(start, frames.length - start, frame);
+    frameNames.splice(start, frameNames.length - start, description);
+    selected = start;
+  }, true);
+  return true;
 }
 
 document.querySelectorAll('[data-example]').forEach(button => {
@@ -503,9 +517,10 @@ $('prompt-form').addEventListener('submit', async event => {
   }
   const subjects = findPromptSubjects(description);
   if (subjects.length) {
-    applyPromptFrame(makePromptFrame(subjects, description, ++seed), description, 'Generated prompt art in the current frame.');
-    const elements = [...new Set(subjects.map(subject => subject.name))];
-    promptFeedback('prompt-feedback', 'Drew ' + elements.join(', ') + '. Use ChatGPT for custom art or motion.');
+    if (applyPromptFrame(makePromptFrame(subjects, description, ++seed), description)) {
+      const elements = [...new Set(subjects.map(subject => subject.name))];
+      promptFeedback('prompt-feedback', 'Drew ' + elements.join(', ') + '. Use the guided AI prompt to create custom motion.');
+    }
     return;
   }
 
@@ -520,8 +535,9 @@ $('prompt-form').addEventListener('submit', async event => {
       session = await LanguageModel.create();
       const [frame] = loadPromptArt(await session.prompt(chatArtPrompt(description)));
       if (current() === target && previousPixels === target.join()) {
-        applyPromptFrame(frame, description, 'Generated prompt art in the current frame.');
-        promptFeedback('prompt-feedback', 'On-device art is ready to edit.');
+        if (applyPromptFrame(frame, description)) {
+          promptFeedback('prompt-feedback', 'On-device art is ready to edit.');
+        }
       } else {
         promptFeedback('prompt-feedback', 'The selected frame changed while generating. Generate again to apply art there.', true);
       }
@@ -533,50 +549,107 @@ $('prompt-form').addEventListener('submit', async event => {
     session?.destroy();
     button.disabled = false;
   }
-  $('custom-art').open = true;
-  promptFeedback('prompt-feedback', 'Try subjects like cats, rockets, or trees, or copy a ChatGPT prompt below.', true);
+  promptFeedback('prompt-feedback', 'Try subjects like cats, rockets, or trees, or copy an AI prompt in step 2.', true);
+});
+
+function setCreationMode(mode) {
+  creationMode = mode;
+  const drawing = mode === 'draw';
+  document.querySelector('.workspace').dataset.mode = mode;
+  $('prompt-workflow').hidden = drawing;
+  document.querySelectorAll('[data-drawing]').forEach(control => { control.hidden = !drawing; });
+  $('prompt-mode').setAttribute('aria-pressed', String(!drawing));
+  $('draw-mode').setAttribute('aria-pressed', String(drawing));
+  canvas.tabIndex = drawing ? 0 : -1;
+  canvas.setAttribute('aria-label', drawing
+    ? '40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool.'
+    : '40 by 12 animation preview.');
+  draw();
+}
+
+$('prompt-mode').addEventListener('click', () => setCreationMode('prompt'));
+$('draw-mode').addEventListener('click', () => setCreationMode('draw'));
+$('edit-imported').addEventListener('click', () => {
+  setCreationMode('draw');
+  canvas.focus();
 });
 
 async function copyChatPrompt(frameCount) {
   const description = $('art-prompt').value.trim();
   if (!description) {
-    promptFeedback('import-feedback', 'Describe your scene first.', true);
+    promptFeedback('copy-feedback', 'Describe your animation in step 1 first.', true);
     $('art-prompt').focus();
     return;
   }
+
+  const built = $('built-prompt');
+  built.value = chatArtPrompt(description, frameCount, fps);
+  $('run-prompt-step').hidden = false;
+  $('import-prompt-step').hidden = false;
+
   try {
-    await navigator.clipboard.writeText(chatArtPrompt(description, frameCount, fps));
-    const output = frameCount === 1 ? 'still-image' : frameCount + '-frame animation';
-    promptFeedback('import-feedback', 'Copied the ' + output + ' prompt. Paste it into ChatGPT, then paste its JSON above.');
+    await navigator.clipboard.writeText(built.value);
+    built.hidden = true;
+    promptFeedback('copy-feedback', 'Prompt copied. Run it in your AI chat, then paste the response below.');
   } catch (_) {
-    promptFeedback('import-feedback', 'Clipboard access is unavailable in this browser.', true);
+    built.hidden = false;
+    built.focus();
+    built.select();
+    promptFeedback('copy-feedback', 'Copy the selected prompt, then run it in your AI chat.');
   }
 }
 
 $('copy-art').addEventListener('click', () => copyChatPrompt(1));
 $('copy-animation').addEventListener('click', () => copyChatPrompt(Number($('chat-frames').value)));
 
-$('load-art').addEventListener('click', () => {
+let checkedFrames = null;
+
+$('art-data').addEventListener('input', () => {
+  checkedFrames = null;
+  $('apply-prompt-step').hidden = true;
+  promptFeedback('import-feedback', '');
+});
+
+$('check-art').addEventListener('click', () => {
   try {
-    const imported = loadPromptArt($('art-data').value);
-    const description = $('art-prompt').value.trim();
-    if (imported.length === 1) {
-      applyPromptFrame(imported[0], description || 'Imported art', 'Loaded 40 × 12 art into the current frame.');
-      promptFeedback('import-feedback', 'Art is ready to edit and animate.');
-      return;
-    }
-    if (frames.length + imported.length - 1 > LIMIT) {
-      throw new Error('This animation needs ' + (imported.length - 1) + ' more frame slots. The timeline holds up to ' + LIMIT + '.');
-    }
-    change('Loaded ' + imported.length + ' animation frames.', () => {
-      frames.splice(selected, 1, ...imported);
-      frameNames.splice(selected, 1, ...imported.map(() => description || 'Imported animation'));
-    }, true);
-    promptFeedback('import-feedback', 'Loaded ' + imported.length + ' frames at the selected frame. Play the timeline or export a GIF.');
+    checkedFrames = loadPromptArt($('art-data').value);
+    const count = checkedFrames.length;
+    const kind = count === 1 ? 'frame' : 'frames';
+    promptFeedback('import-feedback', count + ' valid 40 × 12 ' + kind + ' ready to import.');
+    $('load-art').disabled = false;
+    $('load-art').textContent = count === 1 ? 'Add still image' : 'Generate animation';
+    $('edit-imported').hidden = true;
+    $('apply-prompt-step').hidden = false;
+    promptFeedback('apply-feedback', '');
   } catch (error) {
-    const message = error instanceof SyntaxError ? 'Paste the complete JSON answer from ChatGPT.' : error.message;
+    checkedFrames = null;
+    $('apply-prompt-step').hidden = true;
+    const message = error instanceof SyntaxError ? 'Paste the complete JSON response from your AI chat.' : error.message;
     promptFeedback('import-feedback', message, true);
   }
+});
+
+$('load-art').addEventListener('click', () => {
+  if (!checkedFrames) return;
+  const replace = $('import-placement').value === 'replace';
+  const start = replace || hasBlankPlaceholder() ? 0 : frames.length;
+  const count = checkedFrames.length;
+  if (start + count > LIMIT) {
+    promptFeedback('apply-feedback', 'The timeline holds up to ' + LIMIT + ' frames. Remove some frames or choose Replace animation.', true);
+    return;
+  }
+
+  const description = $('art-prompt').value.trim() || 'Imported animation';
+  const message = 'Loaded ' + count + (count === 1 ? ' frame.' : ' frames.');
+  change(message, () => {
+    frames.splice(start, frames.length - start, ...checkedFrames);
+    frameNames.splice(start, frameNames.length - start, ...checkedFrames.map(() => description));
+    selected = start;
+  }, true);
+  checkedFrames = null;
+  $('load-art').disabled = true;
+  $('edit-imported').hidden = false;
+  promptFeedback('apply-feedback', message + ' Play the timeline or edit the frames by hand.');
 });
 
 $('generate').addEventListener('click', () => {
