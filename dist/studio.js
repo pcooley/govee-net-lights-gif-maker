@@ -203,9 +203,10 @@ function ledPreviewColor(color) {
   return measured.map(channel => Math.round(peak * (channel / measuredPeak) ** (1 / 2.2)));
 }
 
-function paintNet(frame, scale) {
+function paintNet(target, frame, scale) {
+  const context = target.getContext('2d');
   context.fillStyle = '#080910';
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillRect(0, 0, target.width, target.height);
 
   const colors = new Map();
   frame.forEach((color, index) => {
@@ -255,7 +256,7 @@ function paintCanvas(target, frame, scale, showGrid) {
 
 function draw() {
   const frame = frames[playback ? playbackFrame : selected];
-  if (netPreview) paintNet(frame, 20);
+  if (netPreview) paintNet(canvas, frame, 20);
   else paintCanvas(canvas, frame, 20, grid && !playback && creationMode === 'draw');
   if (keyboard && !playback && document.activeElement === canvas) {
     context.strokeStyle = '#ffffff';
@@ -462,6 +463,7 @@ function undo() {
 }
 $('undo').addEventListener('click', undo);
 document.addEventListener('keydown', event => {
+  if (creationMode === 'preset') return;
   const element = event.target;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' &&
       !element.matches('input, select, textarea, [contenteditable]')) {
@@ -555,23 +557,126 @@ $('prompt-form').addEventListener('submit', async event => {
 function setCreationMode(mode) {
   creationMode = mode;
   const drawing = mode === 'draw';
-  document.querySelector('.workspace').dataset.mode = mode;
-  $('prompt-workflow').hidden = drawing;
+  const browsing = mode === 'preset';
+  const workspace = document.querySelector('.workspace');
+  workspace.dataset.mode = mode;
+  workspace.hidden = browsing;
+  $('export').hidden = browsing;
+  $('preset-library').hidden = !browsing;
+  $('prompt-workflow').hidden = mode !== 'prompt';
   document.querySelectorAll('[data-drawing]').forEach(control => { control.hidden = !drawing; });
-  $('prompt-mode').setAttribute('aria-pressed', String(!drawing));
+  $('prompt-mode').setAttribute('aria-pressed', String(mode === 'prompt'));
   $('draw-mode').setAttribute('aria-pressed', String(drawing));
+  $('preset-mode').setAttribute('aria-pressed', String(browsing));
   canvas.tabIndex = drawing ? 0 : -1;
   canvas.setAttribute('aria-label', drawing
     ? '40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool.'
     : '40 by 12 animation preview.');
-  draw();
+  if (browsing) {
+    stop();
+    if (!selectedPreset) renderPresetCategory();
+  } else {
+    stopPresetPreview();
+    draw();
+  }
 }
 
 $('prompt-mode').addEventListener('click', () => setCreationMode('prompt'));
 $('draw-mode').addEventListener('click', () => setCreationMode('draw'));
+$('preset-mode').addEventListener('click', () => setCreationMode('preset'));
 $('edit-imported').addEventListener('click', () => {
   setCreationMode('draw');
   canvas.focus();
+});
+
+const presetCategory = $('preset-category');
+for (const category of Object.keys(presetCatalog)) presetCategory.add(new Option(category, category));
+
+let selectedPreset;
+let presetPreviewFrame = 0;
+let presetPreviewTimer = 0;
+
+function stopPresetPreview() {
+  clearInterval(presetPreviewTimer);
+  presetPreviewTimer = 0;
+  $('preset-play').textContent = 'Play preview';
+  $('preset-play').setAttribute('aria-pressed', 'false');
+}
+
+function showPreset(preset, button) {
+  const wasPlaying = Boolean(presetPreviewTimer);
+  stopPresetPreview();
+  selectedPreset = preset;
+  presetPreviewFrame = 0;
+  $('preset-title').textContent = preset.title;
+  $('preset-description').textContent = preset.description;
+  for (const item of $('preset-gallery').children) item.setAttribute('aria-pressed', String(item === button));
+  promptFeedback('preset-feedback', '');
+  paintNet($('preset-preview'), preset.frames[0], 10);
+  if (wasPlaying) playPresetPreview();
+}
+
+function renderPresetCategory() {
+  const gallery = $('preset-gallery');
+  gallery.replaceChildren();
+  for (const scene of presetCatalog[presetCategory.value]) {
+    const [title, description] = scene;
+    const preset = { title, description, frames: buildPresetFrames(scene) };
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'preset-card';
+    button.setAttribute('aria-pressed', 'false');
+    const thumbnail = document.createElement('canvas');
+    thumbnail.width = WIDTH;
+    thumbnail.height = HEIGHT;
+    thumbnail.setAttribute('aria-hidden', 'true');
+    paintCanvas(thumbnail, preset.frames[6], 1, false);
+    const name = document.createElement('span');
+    name.textContent = title;
+    button.append(thumbnail, name);
+    button.addEventListener('click', () => showPreset(preset, button));
+    gallery.append(button);
+    if (gallery.children.length === 1) showPreset(preset, button);
+  }
+}
+
+function playPresetPreview() {
+  $('preset-play').textContent = 'Pause preview';
+  $('preset-play').setAttribute('aria-pressed', 'true');
+  presetPreviewTimer = setInterval(() => {
+    presetPreviewFrame = (presetPreviewFrame + 1) % selectedPreset.frames.length;
+    paintNet($('preset-preview'), selectedPreset.frames[presetPreviewFrame], 10);
+  }, 1000 / presetFps);
+}
+
+presetCategory.addEventListener('change', renderPresetCategory);
+$('preset-play').addEventListener('click', () => {
+  if (presetPreviewTimer) stopPresetPreview();
+  else playPresetPreview();
+});
+$('preset-placement').addEventListener('change', event => {
+  $('preset-load').textContent = event.target.value === 'replace' ? 'Replace with preset' : 'Add preset';
+});
+$('preset-load').addEventListener('click', () => {
+  const replace = $('preset-placement').value === 'replace';
+  const start = replace || hasBlankPlaceholder() ? 0 : frames.length;
+  if (start + selectedPreset.frames.length > LIMIT) {
+    promptFeedback('preset-feedback', 'The timeline holds up to ' + LIMIT + ' frames. Remove some frames or choose Replace animation.', true);
+    return;
+  }
+  const { title, frames: presetFrames } = selectedPreset;
+  setCreationMode('draw');
+  const message = replace ? 'Replaced the timeline with ' + title + '.' : 'Added ' + title + ' to the timeline.';
+  change(message, () => {
+    frames.splice(start, frames.length - start, ...presetFrames.map(frame => frame.slice()));
+    frameNames.splice(start, frameNames.length - start, ...presetFrames.map(() => title));
+    selected = start;
+  }, true);
+  $('play').focus();
+});
+$('preset-download').addEventListener('click', () => {
+  const name = selectedPreset.title.toLowerCase().match(/[a-z0-9]+/g).join('-');
+  downloadAnimation(selectedPreset.frames, presetFps, gifFilename(name));
 });
 
 async function copyChatPrompt(frameCount) {
@@ -718,16 +823,15 @@ function startingCanvasName() {
   return 'custom-canvas-' + (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-function gifFilename() {
+function gifFilename(name = startingCanvasName()) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const suffix = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
-  return startingCanvasName() + '-' + WIDTH + 'x' + HEIGHT + '-video-' + timestamp + '-' + suffix + '.gif';
+  return name + '-' + WIDTH + 'x' + HEIGHT + '-video-' + timestamp + '-' + suffix + '.gif';
 }
 
-$('export').addEventListener('click', () => {
-  const filename = gifFilename();
-  const outputFrames = frames.map(frame => frame.map(calibrateVideoColor));
-  const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, fps);
+function downloadAnimation(animation, frameRate, filename) {
+  const outputFrames = animation.map(frame => frame.map(calibrateVideoColor));
+  const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, frameRate);
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
   const link = document.createElement('a');
   link.href = url;
@@ -737,6 +841,8 @@ $('export').addEventListener('click', () => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   announce('Exported a 40 × 12 GIF with H6811 Video Calibrated colors (' + (bytes.length / 1024).toFixed(1) + ' KB).');
-});
+}
+
+$('export').addEventListener('click', () => downloadAnimation(frames, fps, gifFilename()));
 
 refresh();
