@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101116">
+<meta name="description" content="Create custom 40 × 12 animated GIFs for Govee H6811 Net Lights and import them into Govee Home’s DIY mode.">
+<title>GIF Maker for Govee Net Lights</title>
+<link rel="stylesheet" href="studio.css">
+<script defer src="gif.js"></script>
+<script defer src="prompt-art.js"></script>
+<script defer src="studio.js"></script>
+</head>
+<body>
+<header class="header">
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Netlight<span class="brand-light">Studio</span></div>
+  <div class="header-actions">
+    <span class="model">GOVEE H6811</span>
+    <button class="primary" id="export" type="button">Export GIF</button>
+  </div>
+</header>
+<main>
+  <section class="intro" aria-labelledby="title">
+    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p>Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p></div>
+  </section>
+  <div class="workspace">
+    <section class="card editor" aria-labelledby="canvas-title">
+      <div class="card-heading">
+        <div><h2 id="canvas-title">Canvas</h2><span class="metadata">40 × 12 pixels</span></div>
+        <div class="actions"><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="undo" class="button compact" type="button" disabled>↶ Undo</button><button id="clear" class="button compact" type="button">Clear</button></div>
+      </div>
+      <div class="stage">
+        <canvas id="canvas" width="800" height="240" tabindex="0" aria-label="40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool."></canvas>
+      </div>
+      <div class="canvas-tools">
+        <div class="tools" aria-label="Drawing tools">
+          <button class="tool" data-tool="draw" aria-pressed="true" type="button">✎ Draw</button>
+          <button class="tool" data-tool="erase" aria-pressed="false" type="button">◇ Erase</button>
+          <button class="tool" data-tool="fill" aria-pressed="false" type="button">▧ Fill</button>
+        </div>
+        <div class="palette" aria-label="Color palette">
+          <div id="swatches"></div>
+          <label class="custom-color" title="Custom color"><span aria-hidden="true">＋</span><input id="color" type="color" value="#b5f585" aria-label="Custom drawing color"></label>
+        </div>
+      </div>
+      <div class="color-settings">
+        <div class="color-controls">
+          <label for="export-profile">Export colors</label>
+          <select id="export-profile" aria-describedby="profile-note">
+            <option value="original">Original RGB</option>
+            <option value="h6811-evergreen">H6811 Evergreen</option>
+          </select>
+          <button id="net-preview" class="button compact" type="button" aria-pressed="false" aria-describedby="profile-note">Net preview</button>
+        </div>
+        <p id="profile-note">Net preview estimates how the tested tree and snow colors will look on your lights.</p>
+      </div>
+    </section>
+    <aside class="sidebar" aria-label="Art and animation settings">
+      <section class="card settings" aria-labelledby="generate-title">
+        <h2 id="generate-title"><span class="section-icon" aria-hidden="true">✦</span> Generate art</h2>
+        <form id="prompt-form">
+          <label for="art-prompt">Describe your scene</label>
+          <textarea id="art-prompt" aria-describedby="prompt-feedback" maxlength="280" rows="3" placeholder="A pink moon over purple mountains"></textarea>
+          <button class="button wide accent" id="generate-prompt" type="submit">Generate from prompt</button>
+          <p id="prompt-feedback" class="prompt-feedback" role="status"></p>
+        </form>
+        <div class="examples" aria-label="Example prompts">
+          <button type="button" data-example="A pink moon over purple mountains with stars">Moonrise</button>
+          <button type="button" data-example="Two orange pumpkins and a white ghost">Halloween</button>
+          <button type="button" data-example="A blue ocean with a yellow sailboat">Sailboat</button>
+        </div>
+        <details>
+          <summary>Presets</summary>
+          <div class="detail-body">
+            <label for="theme">Design</label>
+            <select id="theme"><option value="aurora">Northern lights</option><option value="snow">Snowy evergreens</option><option value="pumpkin">Jack-o’-lanterns</option><option value="candy">Candy cane stripes</option><option value="fire">Fireplace</option><option value="stars">Star field</option></select>
+            <button class="button wide" id="generate" type="button">Generate variation</button>
+          </div>
+        </details>
+        <details id="custom-art">
+          <summary>Custom art and animation with ChatGPT</summary>
+          <div class="detail-body">
+            <p>Describe your scene and what should move above. Paste the copied prompt into ChatGPT, then paste its JSON below.</p>
+            <label for="chat-frames">Animation frames</label>
+            <select id="chat-frames"><option value="4">4 frames</option><option value="8" selected>8 frames</option><option value="12">12 frames</option></select>
+            <button type="button" class="button wide accent" id="copy-animation">Copy animation prompt</button>
+            <button type="button" class="button wide" id="copy-art">Copy still-image prompt</button>
+            <label for="art-data">Pixel data</label>
+            <textarea id="art-data" rows="3" placeholder="Paste ChatGPT’s JSON"></textarea>
+            <button type="button" class="button wide" id="load-art">Load at selected frame</button>
+            <p id="import-feedback" class="prompt-feedback" role="status"></p>
+          </div>
+        </details>
+      </section>
+      <section class="card settings" aria-labelledby="animate-title">
+        <h2 id="animate-title"><span class="section-icon purple" aria-hidden="true">▶</span> Animate art</h2>
+        <label for="effect">Motion</label>
+        <select id="effect"><option value="snow">Falling snow</option><option value="twinkle">Twinkle</option><option value="scroll">Scroll left</option><option value="pulse">Pulse</option></select>
+        <button class="button wide" id="animate" type="button">Add animation frames</button>
+      </section>
+    </aside>
+    <section class="card timeline" aria-labelledby="timeline-title">
+      <div class="card-heading timeline-heading">
+        <div><h2 id="timeline-title">Timeline</h2><span class="metadata" id="frame-count"></span></div>
+        <div class="actions">
+          <label class="speed" for="speed">Speed <select id="speed"><option value="2">2 FPS</option><option value="4">4 FPS</option><option value="6" selected>6 FPS</option><option value="8">8 FPS</option><option value="10">10 FPS</option><option value="12">12 FPS</option><option value="15">15 FPS</option><option value="20">20 FPS</option></select></label>
+          <button id="play" class="button compact play" type="button" aria-pressed="false">▶ Play</button>
+        </div>
+      </div>
+      <div class="timeline-body">
+        <div id="frames" class="frames" aria-label="Animation frames"></div>
+        <div class="actions frame-actions">
+          <button id="add" class="button compact" type="button">＋ Blank frame</button>
+          <button id="duplicate" class="button compact" type="button">Duplicate</button>
+          <button id="delete" class="button compact" type="button">Delete</button>
+          <button id="delete-all" class="button compact" type="button">Delete all</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer><span>Import your GIF in <strong>Govee Home → Net Lights → DIY</strong>.</span><span id="status" role="status">Edits are saved in this browser.</span></footer>
+</main>
+</body>
+</html>
