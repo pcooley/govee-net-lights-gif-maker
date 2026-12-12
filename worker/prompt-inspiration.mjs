@@ -84,7 +84,7 @@ export default {
         temperature: 0.85,
         max_tokens: 100
       });
-      const content = result.choices?.[0]?.message?.content ?? result.response;
+      const content = result.response ?? result.choices?.[0]?.message?.content;
       const idea = typeof content === 'string' ? content.trim().replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ') : '';
       if (!idea || idea.length > 280 || idea.includes('```') || seedCategories.has(idea)) {
         return json({ error: 'The model did not return a usable new prompt.' }, 502);
