@@ -13,12 +13,6 @@ const colors = [
   ['Blue', 0x409efa], ['Lavender', 0xb19aff], ['Pink', 0xef72a1],
   ['Red', 0xff5659], ['Orange', 0xffa044], ['White', 0xfff1d2]
 ];
-const EVERGREEN_PROFILE = 'h6811-evergreen';
-const treeColors = [
-  { source: 0x1b766c, corrected: 0x2b7632, originalPreview: 0x248b9b, correctedPreview: 0x367e4e },
-  { source: 0x2fac85, corrected: 0x47ac3e, originalPreview: 0x3bc6cb, correctedPreview: 0x61bd72 },
-  { source: 0xd0ebff, corrected: 0xe4ebee, originalPreview: 0xceebff, correctedPreview: 0xeaeee8 }
-];
 const cssColor = color => '#' + color.toString(16).padStart(6, '0');
 const empty = () => new Array(SIZE).fill(0);
 const offset = (x, y) => y * WIDTH + x;
@@ -101,30 +95,6 @@ function dim(color, amount) {
     Math.round((color & 255) * amount);
 }
 
-function replaceTreeColor(color, replacements) {
-  if (replacements.has(color)) return replacements.get(color);
-  if (!color) return 0;
-  // Carry the correction through pulse and twinkle frames that scale a swatch.
-  const channels = value => [value >> 16, (value >> 8) & 255, value & 255];
-  const current = channels(color);
-  const peak = Math.max(...current);
-  for (const [source, replacement] of replacements) {
-    const reference = channels(source);
-    const ratio = peak / Math.max(...reference);
-    if (ratio < .25 || ratio >= 1) continue;
-    if (current.every((value, index) => Math.abs(value - Math.round(reference[index] * ratio)) <= 1)) {
-      return dim(replacement, ratio);
-    }
-  }
-  return color;
-}
-
-const compensatedColors = new Map(treeColors.map(swatch => [swatch.source, swatch.corrected]));
-const estimatedColors = new Map(treeColors.flatMap(swatch => [
-  [swatch.source, swatch.originalPreview],
-  [swatch.corrected, swatch.correctedPreview]
-]));
-
 function motion(base, effect) {
   const length = effect === 'scroll' ? WIDTH : HEIGHT;
   return Array.from({ length }, (_, step) => {
@@ -169,7 +139,6 @@ let frameNames = frames.map((_, index) => {
 });
 let selected = Number.isInteger(project.selected) && frames[project.selected] ? project.selected : 0;
 let fps = [2, 4, 6, 8, 10, 12, 15, 20].includes(project.fps) ? project.fps : 6;
-let exportProfile = project.exportProfile === EVERGREEN_PROFILE ? EVERGREEN_PROFILE : 'original';
 let netPreview = false;
 let tool = 'draw';
 let ink = colors[0][1];
@@ -184,7 +153,7 @@ const announce = message => { $('status').textContent = message; };
 
 function save(message) {
   try {
-    localStorage.setItem(STORAGE, JSON.stringify({ frames, frameNames, selected, fps, exportProfile }));
+    localStorage.setItem(STORAGE, JSON.stringify({ frames, frameNames, selected, fps }));
     announce(message || 'Edits are saved in this browser.');
   } catch (_) {
     announce((message ? message + ' ' : '') + 'Browser storage is unavailable.');
@@ -196,8 +165,72 @@ function remember() {
   if (history.length > 30) history.shift();
 }
 
-function exportColor(color) {
-  return exportProfile === EVERGREEN_PROFILE ? replaceTreeColor(color, compensatedColors) : color;
+function calibrateVideoColor(color) {
+  const source = [color >> 16, (color >> 8) & 255, color & 255].map(channel => channel / 255);
+  const peak = Math.max(...source);
+  const spread = peak - Math.min(...source);
+  if (peak <= 0.08 || spread === 0) return color;
+
+  // Inverse of the camera-relative chromaticity fit from the H6811 swatch video.
+  const [r, g, b] = source.map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const corrected = [
+    Math.max(0, 1.030442 * r - 0.045339 * g - 0.038096 * b) ** (1 / 1.015468),
+    Math.max(0, -0.038477 * r + 1.321236 * g - 0.246062 * b) ** (1 / 0.788076),
+    Math.max(0, 0.004914 * r - 0.168745 * g + 1.310341 * b) ** (1 / 0.856765)
+  ];
+  const scale = peak / Math.max(...corrected);
+  // Preserve neutral tones and taper the correction where dark patches were hard to measure.
+  const strength = 0.8 * Math.min(4 * spread / peak, 1) * Math.min((peak - 0.08) / 0.18, 1);
+  const [red, green, blue] = corrected.map((channel, index) =>
+    Math.round(255 * (source[index] + (channel * scale - source[index]) * strength)));
+  return (red << 16) | (green << 8) | blue;
+}
+
+function ledPreviewColor(color) {
+  const calibrated = calibrateVideoColor(color);
+  // Forward fit of the camera-relative color measured in the H6811 recording.
+  const red = ((calibrated >> 16) / 255) ** 1.015468;
+  const green = (((calibrated >> 8) & 255) / 255) ** 0.788076;
+  const blue = ((calibrated & 255) / 255) ** 0.856765;
+  const measured = [
+    0.971702 * red + 0.037861 * green + 0.035360 * blue,
+    0.028298 * red + 0.776568 * green + 0.146650 * blue,
+    0.099864 * green + 0.781913 * blue
+  ];
+  const peak = Math.max(calibrated >> 16, (calibrated >> 8) & 255, calibrated & 255);
+  const measuredPeak = Math.max(...measured);
+  return measured.map(channel => Math.round(peak * (channel / measuredPeak) ** (1 / 2.2)));
+}
+
+function paintNet(frame, scale) {
+  context.fillStyle = '#080910';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  const colors = new Map();
+  frame.forEach((color, index) => {
+    const x = (index % WIDTH + 0.5) * scale;
+    const y = (Math.floor(index / WIDTH) + 0.5) * scale;
+    if (!color) {
+      context.fillStyle = '#20212a';
+      context.beginPath();
+      context.arc(x, y, scale * 0.045, 0, Math.PI * 2);
+      context.fill();
+      return;
+    }
+
+    if (!colors.has(color)) colors.set(color, ledPreviewColor(color));
+    const rgb = colors.get(color);
+    const core = rgb.map(channel => Math.round(channel * 0.82 + Math.max(...rgb) * 0.18));
+    const radius = scale * 0.48;
+    const glow = context.createRadialGradient(x, y, 0, x, y, radius);
+    glow.addColorStop(0, `rgb(${core.join(',')})`);
+    glow.addColorStop(0.19, `rgba(${rgb.join(',')},0.96)`);
+    glow.addColorStop(0.32, `rgba(${rgb.join(',')},0.35)`);
+    glow.addColorStop(0.64, `rgba(${rgb.join(',')},0.09)`);
+    glow.addColorStop(1, `rgba(${rgb.join(',')},0)`);
+    context.fillStyle = glow;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  });
 }
 
 function paintCanvas(target, frame, scale, showGrid) {
@@ -206,8 +239,7 @@ function paintCanvas(target, frame, scale, showGrid) {
   ctx.fillRect(0, 0, target.width, target.height);
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < WIDTH; x++) {
-      const source = frame[offset(x, y)];
-      const color = target === canvas && netPreview ? replaceTreeColor(exportColor(source), estimatedColors) : source;
+      const color = frame[offset(x, y)];
       const pad = showGrid ? 1 : 0;
       if (color) {
         ctx.fillStyle = cssColor(color);
@@ -221,7 +253,9 @@ function paintCanvas(target, frame, scale, showGrid) {
 }
 
 function draw() {
-  paintCanvas(canvas, frames[playback ? playbackFrame : selected], 20, grid && !playback);
+  const frame = frames[playback ? playbackFrame : selected];
+  if (netPreview) paintNet(frame, 20);
+  else paintCanvas(canvas, frame, 20, grid && !playback);
   if (keyboard && !playback && document.activeElement === canvas) {
     context.strokeStyle = '#ffffff';
     context.lineWidth = 2;
@@ -232,7 +266,6 @@ function draw() {
 function refresh(reveal = false) {
   draw();
   $('speed').value = fps;
-  $('export-profile').value = exportProfile;
   $('undo').disabled = !history.length;
   $('delete').disabled = frames.length === 1;
   $('delete-all').disabled = frames.length === 1 && !current().some(Boolean);
@@ -594,12 +627,6 @@ $('speed').addEventListener('change', event => {
   save();
 });
 
-$('export-profile').addEventListener('change', event => {
-  exportProfile = event.target.value;
-  draw();
-  save(exportProfile === EVERGREEN_PROFILE ? 'GIF export will use H6811 Evergreen.' : 'GIF export will use the original RGB colors.');
-});
-
 $('net-preview').addEventListener('click', () => {
   netPreview = !netPreview;
   $('net-preview').setAttribute('aria-pressed', String(netPreview));
@@ -618,17 +645,15 @@ function startingCanvasName() {
   return 'custom-canvas-' + (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-function gifFilename(corrected) {
+function gifFilename() {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const suffix = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
-  const profile = corrected ? '-evergreen' : '';
-  return startingCanvasName() + '-' + WIDTH + 'x' + HEIGHT + profile + '-' + timestamp + '-' + suffix + '.gif';
+  return startingCanvasName() + '-' + WIDTH + 'x' + HEIGHT + '-video-' + timestamp + '-' + suffix + '.gif';
 }
 
 $('export').addEventListener('click', () => {
-  const corrected = exportProfile === EVERGREEN_PROFILE;
-  const filename = gifFilename(corrected);
-  const outputFrames = corrected ? frames.map(frame => frame.map(exportColor)) : frames;
+  const filename = gifFilename();
+  const outputFrames = frames.map(frame => frame.map(calibrateVideoColor));
   const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, fps);
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
   const link = document.createElement('a');
@@ -638,8 +663,7 @@ $('export').addEventListener('click', () => {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  const profileName = corrected ? ' with H6811 Evergreen' : '';
-  announce('Exported a 40 × 12 GIF' + profileName + ' (' + (bytes.length / 1024).toFixed(1) + ' KB).');
+  announce('Exported a 40 × 12 GIF with H6811 Video Calibrated colors (' + (bytes.length / 1024).toFixed(1) + ' KB).');
 });
 
 refresh();
