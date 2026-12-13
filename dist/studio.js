@@ -140,6 +140,7 @@ let frameNames = frames.map((_, index) => {
 let selected = Number.isInteger(project.selected) && frames[project.selected] ? project.selected : 0;
 let fps = [2, 4, 6, 8, 10, 12, 15, 20].includes(project.fps) ? project.fps : 6;
 let netPreview = false;
+let creationMode = 'prompt';
 let tool = 'draw';
 let ink = colors[0][1];
 let grid = true;
@@ -202,15 +203,20 @@ function ledPreviewColor(color) {
   return measured.map(channel => Math.round(peak * (channel / measuredPeak) ** (1 / 2.2)));
 }
 
-function paintNet(frame, scale) {
+function paintNet(target, frame, scale) {
+  const context = target.getContext('2d');
   context.fillStyle = '#080910';
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillRect(0, 0, target.width, target.height);
+  paintLedDots(context, frame, scale);
+}
 
+function paintLedDots(context, frame, scale, left = 0, top = 0, showOff = true, brighter = false) {
   const colors = new Map();
   frame.forEach((color, index) => {
-    const x = (index % WIDTH + 0.5) * scale;
-    const y = (Math.floor(index / WIDTH) + 0.5) * scale;
+    const x = left + (index % WIDTH + 0.5) * scale;
+    const y = top + (Math.floor(index / WIDTH) + 0.5) * scale;
     if (!color) {
+      if (!showOff) return;
       context.fillStyle = '#20212a';
       context.beginPath();
       context.arc(x, y, scale * 0.045, 0, Math.PI * 2);
@@ -218,19 +224,28 @@ function paintNet(frame, scale) {
       return;
     }
 
-    if (!colors.has(color)) colors.set(color, ledPreviewColor(color));
+    if (!colors.has(color)) {
+      const rgb = ledPreviewColor(color);
+      const gain = brighter ? Math.max(1, Math.min(1.35, 255 / Math.max(...rgb))) : 1;
+      colors.set(color, rgb.map(channel => Math.round(channel * gain)));
+    }
     const rgb = colors.get(color);
     const core = rgb.map(channel => Math.round(channel * 0.82 + Math.max(...rgb) * 0.18));
-    const radius = scale * 0.48;
+    const radius = scale * (brighter ? 0.50 : 0.48);
     const glow = context.createRadialGradient(x, y, 0, x, y, radius);
     glow.addColorStop(0, `rgb(${core.join(',')})`);
     glow.addColorStop(0.19, `rgba(${rgb.join(',')},0.96)`);
-    glow.addColorStop(0.32, `rgba(${rgb.join(',')},0.35)`);
-    glow.addColorStop(0.64, `rgba(${rgb.join(',')},0.09)`);
+    glow.addColorStop(0.32, `rgba(${rgb.join(',')},${brighter ? 0.64 : 0.35})`);
+    glow.addColorStop(0.64, `rgba(${rgb.join(',')},${brighter ? 0.18 : 0.09})`);
     glow.addColorStop(1, `rgba(${rgb.join(',')},0)`);
     context.fillStyle = glow;
     context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
   });
+}
+
+function paintPlaybackPreview(target, frame) {
+  if (target.classList.contains('street-view')) paintStreetPreview(target, frame);
+  else paintNet(target, frame, target.width / WIDTH);
 }
 
 function paintCanvas(target, frame, scale, showGrid) {
@@ -254,9 +269,10 @@ function paintCanvas(target, frame, scale, showGrid) {
 
 function draw() {
   const frame = frames[playback ? playbackFrame : selected];
-  if (netPreview) paintNet(frame, 20);
-  else paintCanvas(canvas, frame, 20, grid && !playback);
-  if (keyboard && !playback && document.activeElement === canvas) {
+  const street = canvas.classList.contains('street-view');
+  if (netPreview || street) paintPlaybackPreview(canvas, frame);
+  else paintCanvas(canvas, frame, 20, grid && !playback && creationMode === 'draw');
+  if (!street && keyboard && !playback && document.activeElement === canvas) {
     context.strokeStyle = '#ffffff';
     context.lineWidth = 2;
     context.strokeRect(keyboard.x * 20 + 1, keyboard.y * 20 + 1, 18, 18);
@@ -348,6 +364,7 @@ function cell(event) {
 }
 
 canvas.addEventListener('pointerdown', event => {
+  if (creationMode !== 'draw' || canvas.classList.contains('street-view')) return;
   if (event.button !== 0 || pointer) return;
   stop();
   remember();
@@ -358,7 +375,7 @@ canvas.addEventListener('pointerdown', event => {
   draw();
 });
 canvas.addEventListener('pointermove', event => {
-  if (!pointer || event.pointerId !== pointer.id || tool === 'fill') return;
+  if (!pointer || event.pointerId !== pointer.id || tool === 'fill' || canvas.classList.contains('street-view')) return;
   const next = cell(event);
   const dx = next.x - pointer.x;
   const dy = next.y - pointer.y;
@@ -380,6 +397,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 canvas.addEventListener('blur', draw);
 canvas.addEventListener('keydown', event => {
+  if (creationMode !== 'draw' || canvas.classList.contains('street-view')) return;
   const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (!directions[event.key] && event.key !== ' ' && event.key !== 'Enter') return;
   event.preventDefault();
@@ -459,6 +477,7 @@ function undo() {
 }
 $('undo').addEventListener('click', undo);
 document.addEventListener('keydown', event => {
+  if (creationMode === 'preset' || creationMode === 'scroll') return;
   const element = event.target;
   if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' &&
       !element.matches('input, select, textarea, [contenteditable]')) {
@@ -478,106 +497,306 @@ function promptFeedback(id, message, error = false) {
   feedback.dataset.error = String(error);
 }
 
-function applyPromptFrame(frame, description, message) {
-  change(message, () => {
-    frames[selected] = frame;
-    frameNames[selected] = description;
-  });
+function hasBlankPlaceholder() {
+  return frames.length === 1 && !frameNames[0] && !frames[0].some(Boolean);
 }
 
-document.querySelectorAll('[data-example]').forEach(button => {
-  button.addEventListener('click', () => {
-    $('art-prompt').value = button.dataset.example;
-    promptFeedback('prompt-feedback', '');
-    $('art-prompt').focus();
-  });
+const pickPromptIdea = createPromptIdeaPicker();
+const pickInspirationSeed = createPromptIdeaPicker();
+const artPrompt = $('art-prompt');
+const usePromptIdea = $('use-prompt-idea');
+const generatePromptIdea = $('generate-prompt-idea');
+let promptIdea;
+let inspirationRequest;
+
+function showPromptIdea(idea, source = 'Example') {
+  promptIdea = idea;
+  $('prompt-idea-category').textContent = source + ' · ' + idea.category;
+  $('prompt-idea-text').textContent = idea.prompt;
+}
+
+function syncPromptIdeaAction() {
+  usePromptIdea.textContent = artPrompt.value.trim() ? 'Replace with example' : 'Use example';
+}
+
+showPromptIdea(pickPromptIdea());
+artPrompt.addEventListener('input', syncPromptIdeaAction);
+$('next-prompt-idea').addEventListener('click', () => {
+  inspirationRequest?.abort();
+  promptFeedback('prompt-idea-feedback', '');
+  showPromptIdea(pickPromptIdea());
+});
+usePromptIdea.addEventListener('click', () => {
+  artPrompt.value = promptIdea.prompt;
+  syncPromptIdeaAction();
+  artPrompt.focus();
 });
 
-$('prompt-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const description = $('art-prompt').value.trim();
-  if (!description) {
-    promptFeedback('prompt-feedback', 'Describe a scene or choose an example.', true);
-    $('art-prompt').focus();
-    return;
-  }
-  const subjects = findPromptSubjects(description);
-  if (subjects.length) {
-    applyPromptFrame(makePromptFrame(subjects, description, ++seed), description, 'Generated prompt art in the current frame.');
-    const elements = [...new Set(subjects.map(subject => subject.name))];
-    promptFeedback('prompt-feedback', 'Drew ' + elements.join(', ') + '. Use ChatGPT for custom art or motion.');
-    return;
-  }
-
-  const button = $('generate-prompt');
-  button.disabled = true;
-  const target = current();
-  const previousPixels = target.join();
-  let session;
+generatePromptIdea.addEventListener('click', async () => {
+  const candidate = pickInspirationSeed();
+  const seed = candidate.prompt === promptIdea.prompt ? pickInspirationSeed() : candidate;
+  const request = new AbortController();
+  inspirationRequest = request;
+  generatePromptIdea.disabled = true;
+  promptFeedback('prompt-idea-feedback', 'Generating a new idea…');
+  const timeout = setTimeout(() => request.abort('timeout'), 20000);
   try {
-    if (typeof LanguageModel !== 'undefined' && await LanguageModel.availability() === 'available') {
-      promptFeedback('prompt-feedback', 'Generating with your browser’s on-device model…');
-      session = await LanguageModel.create();
-      const [frame] = loadPromptArt(await session.prompt(chatArtPrompt(description)));
-      if (current() === target && previousPixels === target.join()) {
-        applyPromptFrame(frame, description, 'Generated prompt art in the current frame.');
-        promptFeedback('prompt-feedback', 'On-device art is ready to edit.');
-      } else {
-        promptFeedback('prompt-feedback', 'The selected frame changed while generating. Generate again to apply art there.', true);
-      }
-      return;
-    }
+    const response = await fetch('/api/prompt-inspiration', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seed: seed.prompt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
+      signal: request.signal
+    });
+    if (!response.ok) throw new Error('Inspiration unavailable');
+    const { prompt } = await response.json();
+    if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > artPrompt.maxLength) throw new Error('Invalid prompt');
+    if (request.signal.aborted) return;
+    showPromptIdea({ category: seed.category, prompt }, 'Generated idea');
+    promptFeedback('prompt-idea-feedback', '');
   } catch (_) {
-    // The custom-art import remains available if the browser model fails.
+    if (request.signal.aborted && request.signal.reason !== 'timeout') return;
+    showPromptIdea(seed);
+    promptFeedback('prompt-idea-feedback', 'AI inspiration is unavailable right now. Here’s a built-in idea instead.');
   } finally {
-    session?.destroy();
-    button.disabled = false;
+    clearTimeout(timeout);
+    inspirationRequest = undefined;
+    generatePromptIdea.disabled = false;
   }
-  $('custom-art').open = true;
-  promptFeedback('prompt-feedback', 'Try subjects like cats, rockets, or trees, or copy a ChatGPT prompt below.', true);
+});
+
+function syncEditorCanvasLabel() {
+  const street = canvas.classList.contains('street-view');
+  const editable = creationMode === 'draw' && !street;
+  canvas.tabIndex = editable ? 0 : -1;
+  canvas.setAttribute('aria-label', street ? 'Street view of the animation on a garage-mounted net.'
+    : editable ? '40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool.'
+      : '40 by 12 animation preview.');
+}
+
+function setCreationMode(mode) {
+  creationMode = mode;
+  const drawing = mode === 'draw';
+  const browsing = mode === 'preset';
+  const scrolling = mode === 'scroll';
+  const workspace = document.querySelector('.workspace');
+  workspace.dataset.mode = mode;
+  workspace.hidden = browsing || scrolling;
+  $('export').hidden = browsing || scrolling;
+  $('preset-library').hidden = !browsing;
+  $('scroll-text').hidden = !scrolling;
+  $('prompt-workflow').hidden = mode !== 'prompt';
+  document.querySelectorAll('[data-drawing]').forEach(control => { control.hidden = !drawing; });
+  $('prompt-mode').setAttribute('aria-pressed', String(mode === 'prompt'));
+  $('draw-mode').setAttribute('aria-pressed', String(drawing));
+  $('preset-mode').setAttribute('aria-pressed', String(browsing));
+  $('scroll-mode').setAttribute('aria-pressed', String(scrolling));
+  syncEditorCanvasLabel();
+  if (!scrolling) stopScrollPreview();
+  if (!browsing) stopPresetPreview();
+  if (scrolling) {
+    stop();
+    refreshScrollPreview();
+  } else if (browsing) {
+    stop();
+    if (!selectedPreset) renderPresetCategory();
+  } else {
+    draw();
+  }
+}
+
+$('prompt-mode').addEventListener('click', () => setCreationMode('prompt'));
+$('draw-mode').addEventListener('click', () => setCreationMode('draw'));
+$('preset-mode').addEventListener('click', () => setCreationMode('preset'));
+$('scroll-mode').addEventListener('click', () => setCreationMode('scroll'));
+$('edit-imported').addEventListener('click', () => {
+  setCreationMode('draw');
+  canvas.focus();
+});
+
+const presetCategory = $('preset-category');
+for (const category of Object.keys(presetCatalog)) presetCategory.add(new Option(category, category));
+
+let selectedPreset;
+let presetPreviewFrame = 0;
+let presetPreviewTimer = 0;
+
+function stopPresetPreview() {
+  clearInterval(presetPreviewTimer);
+  presetPreviewTimer = 0;
+  $('preset-play').textContent = 'Play preview';
+  $('preset-play').setAttribute('aria-pressed', 'false');
+}
+
+function paintPresetPreview() {
+  if (selectedPreset) paintPlaybackPreview($('preset-preview'), selectedPreset.frames[presetPreviewFrame]);
+}
+
+function showPreset(preset, button) {
+  const wasPlaying = Boolean(presetPreviewTimer);
+  stopPresetPreview();
+  selectedPreset = preset;
+  presetPreviewFrame = 0;
+  $('preset-title').textContent = preset.title;
+  $('preset-description').textContent = preset.description;
+  for (const item of $('preset-gallery').children) item.setAttribute('aria-pressed', String(item === button));
+  promptFeedback('preset-feedback', '');
+  paintPresetPreview();
+  if (wasPlaying) playPresetPreview();
+}
+
+function renderPresetCategory() {
+  const gallery = $('preset-gallery');
+  gallery.replaceChildren();
+  for (const scene of presetCatalog[presetCategory.value]) {
+    const [title, description] = scene;
+    const preset = { title, description, frames: buildPresetFrames(scene) };
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'preset-card';
+    button.setAttribute('aria-pressed', 'false');
+    const thumbnail = document.createElement('canvas');
+    thumbnail.width = WIDTH;
+    thumbnail.height = HEIGHT;
+    thumbnail.setAttribute('aria-hidden', 'true');
+    paintCanvas(thumbnail, preset.frames[6], 1, false);
+    const name = document.createElement('span');
+    name.textContent = title;
+    button.append(thumbnail, name);
+    button.addEventListener('click', () => showPreset(preset, button));
+    gallery.append(button);
+    if (gallery.children.length === 1) showPreset(preset, button);
+  }
+}
+
+function playPresetPreview() {
+  $('preset-play').textContent = 'Pause preview';
+  $('preset-play').setAttribute('aria-pressed', 'true');
+  presetPreviewTimer = setInterval(() => {
+    presetPreviewFrame = (presetPreviewFrame + 1) % selectedPreset.frames.length;
+    paintPresetPreview();
+  }, 1000 / presetFps);
+}
+
+presetCategory.addEventListener('change', renderPresetCategory);
+$('preset-play').addEventListener('click', () => {
+  if (presetPreviewTimer) stopPresetPreview();
+  else playPresetPreview();
+});
+$('preset-placement').addEventListener('change', event => {
+  $('preset-load').textContent = event.target.value === 'replace' ? 'Replace with preset' : 'Add preset';
+});
+$('preset-load').addEventListener('click', () => {
+  const replace = $('preset-placement').value === 'replace';
+  const start = replace || hasBlankPlaceholder() ? 0 : frames.length;
+  if (start + selectedPreset.frames.length > LIMIT) {
+    promptFeedback('preset-feedback', 'The timeline holds up to ' + LIMIT + ' frames. Remove some frames or choose Replace animation.', true);
+    return;
+  }
+  const { title, frames: presetFrames } = selectedPreset;
+  setCreationMode('draw');
+  const message = replace ? 'Replaced the timeline with ' + title + '.' : 'Added ' + title + ' to the timeline.';
+  change(message, () => {
+    frames.splice(start, frames.length - start, ...presetFrames.map(frame => frame.slice()));
+    frameNames.splice(start, frameNames.length - start, ...presetFrames.map(() => title));
+    selected = start;
+  }, true);
+  $('play').focus();
+});
+$('preset-download').addEventListener('click', () => {
+  const name = selectedPreset.title.toLowerCase().match(/[a-z0-9]+/g).join('-');
+  downloadAnimation(selectedPreset.frames, presetFps, gifFilename(name));
 });
 
 async function copyChatPrompt(frameCount) {
   const description = $('art-prompt').value.trim();
   if (!description) {
-    promptFeedback('import-feedback', 'Describe your scene first.', true);
+    promptFeedback('copy-feedback', 'Describe your animation in step 1 first.', true);
     $('art-prompt').focus();
     return;
   }
+
+  const built = $('built-prompt');
+  built.value = chatArtPrompt(description, frameCount, fps);
+  $('run-prompt-step').hidden = false;
+  $('import-prompt-step').hidden = false;
+
   try {
-    await navigator.clipboard.writeText(chatArtPrompt(description, frameCount, fps));
-    const output = frameCount === 1 ? 'still-image' : frameCount + '-frame animation';
-    promptFeedback('import-feedback', 'Copied the ' + output + ' prompt. Paste it into ChatGPT, then paste its JSON above.');
+    await navigator.clipboard.writeText(built.value);
+    built.hidden = true;
+    promptFeedback('copy-feedback', 'Prompt copied. Run it in your AI chat, then paste the response below.');
   } catch (_) {
-    promptFeedback('import-feedback', 'Clipboard access is unavailable in this browser.', true);
+    built.hidden = false;
+    built.focus();
+    built.select();
+    promptFeedback('copy-feedback', 'Copy the selected prompt, then run it in your AI chat.');
   }
 }
 
 $('copy-art').addEventListener('click', () => copyChatPrompt(1));
-$('copy-animation').addEventListener('click', () => copyChatPrompt(Number($('chat-frames').value)));
+$('copy-animation').addEventListener('click', () => {
+  const count = $('chat-frames');
+  if (count.reportValidity()) copyChatPrompt(count.valueAsNumber);
+});
 
-$('load-art').addEventListener('click', () => {
+let checkedFrames = null;
+const artData = $('art-data');
+
+function resetCheckedArt() {
+  checkedFrames = null;
+  $('apply-prompt-step').hidden = true;
+  promptFeedback('import-feedback', '');
+  promptFeedback('apply-feedback', '');
+}
+
+artData.addEventListener('input', resetCheckedArt);
+$('clear-art').addEventListener('click', () => {
+  artData.value = '';
+  resetCheckedArt();
+  artData.focus();
+});
+
+$('check-art').addEventListener('click', () => {
   try {
-    const imported = loadPromptArt($('art-data').value);
-    const description = $('art-prompt').value.trim();
-    if (imported.length === 1) {
-      applyPromptFrame(imported[0], description || 'Imported art', 'Loaded 40 × 12 art into the current frame.');
-      promptFeedback('import-feedback', 'Art is ready to edit and animate.');
-      return;
-    }
-    if (frames.length + imported.length - 1 > LIMIT) {
-      throw new Error('This animation needs ' + (imported.length - 1) + ' more frame slots. The timeline holds up to ' + LIMIT + '.');
-    }
-    change('Loaded ' + imported.length + ' animation frames.', () => {
-      frames.splice(selected, 1, ...imported);
-      frameNames.splice(selected, 1, ...imported.map(() => description || 'Imported animation'));
-    }, true);
-    promptFeedback('import-feedback', 'Loaded ' + imported.length + ' frames at the selected frame. Play the timeline or export a GIF.');
+    checkedFrames = loadPromptArt(artData.value);
+    const count = checkedFrames.length;
+    const kind = count === 1 ? 'frame' : 'frames';
+    promptFeedback('import-feedback', count + ' valid 40 × 12 ' + kind + ' ready to import.');
+    $('import-actions').hidden = false;
+    $('edit-imported').hidden = true;
+    $('apply-prompt-step').hidden = false;
+    promptFeedback('apply-feedback', '');
   } catch (error) {
-    const message = error instanceof SyntaxError ? 'Paste the complete JSON answer from ChatGPT.' : error.message;
+    checkedFrames = null;
+    $('apply-prompt-step').hidden = true;
+    const message = error instanceof SyntaxError ? 'Paste the complete JSON response from your AI chat.' : error.message;
     promptFeedback('import-feedback', message, true);
   }
 });
+
+function importCheckedArt(replace) {
+  if (!checkedFrames) return;
+  const start = replace || hasBlankPlaceholder() ? 0 : frames.length;
+  const count = checkedFrames.length;
+  if (start + count > LIMIT) {
+    promptFeedback('apply-feedback', 'The timeline holds up to ' + LIMIT + ' frames. Delete some frames or choose Remove existing frames and import.', true);
+    return;
+  }
+
+  const description = $('art-prompt').value.trim() || 'Imported animation';
+  const message = 'Loaded ' + count + (count === 1 ? ' frame.' : ' frames.');
+  change(message, () => {
+    frames.splice(start, frames.length - start, ...checkedFrames);
+    frameNames.splice(start, frameNames.length - start, ...checkedFrames.map(() => description));
+    selected = start;
+  }, true);
+  checkedFrames = null;
+  $('import-actions').hidden = true;
+  $('edit-imported').hidden = false;
+  promptFeedback('apply-feedback', message + ' Play the timeline or edit the frames by hand.');
+}
+
+$('load-art').addEventListener('click', () => importCheckedArt(false));
+$('replace-art').addEventListener('click', () => importCheckedArt(true));
 
 $('generate').addEventListener('click', () => {
   const theme = $('theme');
@@ -627,8 +846,19 @@ $('speed').addEventListener('change', event => {
   save();
 });
 
+function setStreetView(button, enabled) {
+  const target = $(button.dataset.streetView);
+  target.classList.toggle('street-view', enabled);
+  target.height = Math.round(target.width * (enabled ? streetViewHeight / streetViewWidth : HEIGHT / WIDTH));
+  button.setAttribute('aria-pressed', String(enabled));
+  if (target === canvas) syncEditorCanvasLabel();
+}
+
+const editorStreetView = document.querySelector('[data-street-view="canvas"]');
 $('net-preview').addEventListener('click', () => {
-  netPreview = !netPreview;
+  const street = canvas.classList.contains('street-view');
+  netPreview = street || !netPreview;
+  if (street) setStreetView(editorStreetView, false);
   $('net-preview').setAttribute('aria-pressed', String(netPreview));
   draw();
 });
@@ -645,16 +875,15 @@ function startingCanvasName() {
   return 'custom-canvas-' + (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-function gifFilename() {
+function gifFilename(name = startingCanvasName()) {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const suffix = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
-  return startingCanvasName() + '-' + WIDTH + 'x' + HEIGHT + '-video-' + timestamp + '-' + suffix + '.gif';
+  return name + '-' + WIDTH + 'x' + HEIGHT + '-video-' + timestamp + '-' + suffix + '.gif';
 }
 
-$('export').addEventListener('click', () => {
-  const filename = gifFilename();
-  const outputFrames = frames.map(frame => frame.map(calibrateVideoColor));
-  const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, fps);
+function downloadAnimation(animation, frameRate, filename) {
+  const outputFrames = animation.map(frame => frame.map(calibrateVideoColor));
+  const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, frameRate);
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
   const link = document.createElement('a');
   link.href = url;
@@ -664,6 +893,128 @@ $('export').addEventListener('click', () => {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   announce('Exported a 40 × 12 GIF with H6811 Video Calibrated colors (' + (bytes.length / 1024).toFixed(1) + ' KB).');
+}
+
+$('export').addEventListener('click', () => downloadAnimation(frames, fps, gifFilename()));
+
+const scrollInput = $('scroll-message');
+const scrollCategory = $('scroll-category');
+const scrollEffect = $('scroll-effect');
+let scrollPreviewEnabled = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let scrollPreviewTimer = 0;
+let scrollIndex = 0;
+let scrollSettings;
+
+function stopScrollPreview() {
+  clearInterval(scrollPreviewTimer);
+  scrollPreviewTimer = 0;
+}
+
+function paintScrollPreview() {
+  if (!scrollSettings) {
+    paintPlaybackPreview($('scroll-canvas'), empty());
+    return;
+  }
+  const { message, color, effect, intensity, rate } = scrollSettings;
+  paintPlaybackPreview($('scroll-canvas'), buildScrollFrame(message, color, effect, intensity, rate, scrollIndex));
+}
+
+function refreshScrollPreview(restart = false) {
+  stopScrollPreview();
+  const playButton = $('scroll-play');
+  const downloadButton = $('scroll-download');
+  const restartButton = $('scroll-restart');
+  playButton.setAttribute('aria-pressed', 'false');
+  playButton.textContent = 'Play preview';
+  try {
+    const color = parseInt($('scroll-color').value.slice(1), 16);
+    if (!color) throw new Error('Choose a lit text color. Black turns the LEDs off.');
+    const message = buildScrollMessage(scrollInput.value);
+    const rate = Number($('scroll-speed').value);
+    const total = scrollFrameCount(message, rate);
+    const initial = !scrollSettings;
+    scrollSettings = {
+      message, color, rate, total,
+      effect: scrollEffects[scrollCategory.value][Number(scrollEffect.value)],
+      intensity: Number($('scroll-intensity').value)
+    };
+    const showStart = scrollPreviewEnabled ? 0 : 39 - Math.floor((40 - Math.min(40, message.width)) / 2);
+    scrollIndex = restart || initial || scrollIndex >= total ? showStart : scrollIndex;
+    scrollInput.removeAttribute('aria-invalid');
+    promptFeedback('scroll-feedback', '');
+    $('scroll-duration').textContent = (total / rate).toFixed(1) + ' seconds per loop, with a one-second pause.';
+    playButton.disabled = downloadButton.disabled = restartButton.disabled = false;
+    paintScrollPreview();
+    if (scrollPreviewEnabled) {
+      playButton.setAttribute('aria-pressed', 'true');
+      playButton.textContent = 'Pause preview';
+      scrollPreviewTimer = setInterval(() => {
+        scrollIndex = (scrollIndex + 1) % total;
+        paintScrollPreview();
+      }, 1000 / rate);
+    }
+  } catch (error) {
+    scrollSettings = null;
+    scrollInput.setAttribute('aria-invalid', 'true');
+    promptFeedback('scroll-feedback', error.message, true);
+    $('scroll-duration').textContent = '';
+    playButton.disabled = downloadButton.disabled = restartButton.disabled = true;
+    paintScrollPreview();
+  }
+}
+
+function loadScrollVariations() {
+  scrollEffect.replaceChildren(...scrollEffects[scrollCategory.value].map(([name], index) => new Option(name, index)));
+}
+
+for (const category of Object.keys(scrollEffects)) scrollCategory.add(new Option(category, category));
+loadScrollVariations();
+scrollCategory.addEventListener('change', () => {
+  loadScrollVariations();
+  refreshScrollPreview();
+});
+for (const id of ['scroll-effect', 'scroll-speed', 'scroll-intensity', 'scroll-color']) {
+  $(id).addEventListener('input', () => refreshScrollPreview());
+}
+scrollInput.addEventListener('input', () => refreshScrollPreview(true));
+
+for (const [emoji, [name]] of scrollEmoji) {
+  const button = document.createElement('button');
+  button.className = 'button compact';
+  button.type = 'button';
+  button.textContent = emoji;
+  button.setAttribute('aria-label', 'Insert ' + name);
+  button.title = name;
+  button.addEventListener('click', () => {
+    scrollInput.setRangeText(emoji, scrollInput.selectionStart, scrollInput.selectionEnd, 'end');
+    refreshScrollPreview(true);
+    scrollInput.focus();
+  });
+  $('scroll-emoji').append(button);
+}
+
+$('scroll-play').addEventListener('click', () => {
+  scrollPreviewEnabled = !scrollPreviewEnabled;
+  refreshScrollPreview();
+});
+$('scroll-restart').addEventListener('click', () => refreshScrollPreview(true));
+$('scroll-download').addEventListener('click', () => {
+  if (!scrollSettings) return;
+  const { message, color, effect, intensity, rate, total } = scrollSettings;
+  const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index));
+  const name = scrollInput.value.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().match(/[a-z0-9]+/g);
+  downloadAnimation(animation, rate, gifFilename(name?.join('-').slice(0, 44) || 'scrolling-text'));
+});
+
+const streetPreviewDraws = { canvas: draw, 'preset-preview': paintPresetPreview, 'scroll-canvas': paintScrollPreview };
+document.querySelectorAll('[data-street-view]').forEach(button => {
+  button.addEventListener('click', () => {
+    const preview = button.dataset.streetView;
+    const enabled = button.getAttribute('aria-pressed') !== 'true';
+    setStreetView(button, enabled);
+    if (preview === 'canvas') $('net-preview').setAttribute('aria-pressed', String(netPreview && !enabled));
+    streetPreviewDraws[preview]();
+  });
 });
 
 refresh();
