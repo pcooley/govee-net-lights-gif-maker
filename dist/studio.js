@@ -132,6 +132,8 @@ function motion(base, effect) {
   });
 }
 
+const starterScene = chooseStarterPreset(new Date().getMonth() + 1);
+
 function restore() {
   if (sessionProjects.has(modelId)) return sessionProjects.get(modelId);
   try {
@@ -143,7 +145,8 @@ function restore() {
   } catch (_) {
     // A blocked or invalid browser store should not prevent editing.
   }
-  return { frames: [generate('aurora', 1)], frameNames: ['Northern lights'], selected: 0, fps: 6 };
+  const frames = presetFramesForModel(starterScene);
+  return { frames, frameNames: frames.map(() => starterScene[0]), selected: 0, fps: presetFps, starter: true };
 }
 
 let frames;
@@ -671,14 +674,18 @@ function showPreset(preset, button) {
   if (wasPlaying) playPresetPreview();
 }
 
+function presetFramesForModel(scene) {
+  return buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
+    Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
+      frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)]));
+}
+
 function renderPresetCategory() {
   const gallery = $('preset-gallery');
   gallery.replaceChildren();
   for (const scene of presetCatalog[presetCategory.value]) {
     const [title, description] = scene;
-    const preset = { title, description, frames: buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
-      Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
-        frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)])) };
+    const preset = { title, description, frames: presetFramesForModel(scene) };
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'preset-card';
@@ -1082,7 +1089,6 @@ $('net-model').addEventListener('change', event => {
   stopScrollPreview();
   stopPresetPreview();
   inspirationRequest?.abort();
-  save();
   pendingResponses.set(modelId, artData.value);
   modelId = next;
   model = netModels.get(next);
@@ -1099,9 +1105,11 @@ $('net-model').addEventListener('change', event => {
   resetCheckedArt();
   promptFeedback('copy-feedback', '');
   promptFeedback('prompt-idea-feedback', '');
-  applyModelLayout(loadProject());
+  const project = loadProject();
+  applyModelLayout(project);
   setCreationMode(creationMode);
   refresh();
+  if (creationMode === 'prompt') autoplayStarter(project);
   try {
     localStorage.setItem(preferenceKey, modelId);
     announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
@@ -1113,5 +1121,10 @@ $('net-model').addEventListener('change', event => {
 for (const id of draftFields) $(id).addEventListener(id === 'scroll-category' ? 'change' : 'input', () => save());
 usePromptIdea.addEventListener('click', () => save());
 const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
+function autoplayStarter(project) {
+  if (project.starter && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+}
+
 applyModelLayout(initialProject);
 refresh();
+autoplayStarter(initialProject);

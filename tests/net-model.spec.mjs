@@ -41,7 +41,7 @@ test('defaults to H6811 and keeps each model’s timeline and draft across visit
   await selector.selectOption('H6810');
   await expect(canvas).toHaveAttribute('width', '400');
   await expect(canvas).toHaveAttribute('height', '240');
-  await expect(count).toHaveText('1 frame');
+  await expect(count).toHaveText('18 frames');
   await expect(prompt).toHaveValue('');
   await prompt.fill('A blue light in the corner');
   await page.getByRole('button', { name: 'Copy AI prompt' }).click();

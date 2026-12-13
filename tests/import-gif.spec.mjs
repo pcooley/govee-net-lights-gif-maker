@@ -14,6 +14,12 @@ const withRun = run => JSON.stringify({ ...animation, frames: [[run], ...animati
 test.beforeEach(async ({ page }) => {
   await page.route(/^https?:/, route => route.abort());
   await page.goto(editorUrl);
+  await page.evaluate(() => {
+    localStorage.setItem('netlight-studio-h6811-v1', JSON.stringify({
+      frames: [Array(480).fill(0)], frameNames: ['Existing frame'], fps: 6
+    }));
+  });
+  await page.reload();
   await page.getByLabel('What should appear and how should it move?').fill('A blue pixel moves across the grid');
   await page.getByRole('spinbutton', { name: 'Animation frames' }).fill('60');
   await page.getByRole('button', { name: 'Copy AI prompt' }).click();
