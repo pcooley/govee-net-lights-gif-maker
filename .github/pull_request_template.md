@@ -1,19 +1,26 @@
 ## Related issue
 
-<!-- Link the GitHub issue. Close it after the production deployment is verified. -->
+<!-- Link the GitHub issue. Close release-related issues after production verification. -->
 
 ## What changed
 
-<!-- Tell the reviewer what changed and what to look for. -->
+<!-- Briefly describe the change and the expected result the reviewer should see. -->
 
-## Review checklist
+## Local checks
 
-- [ ] I ran the relevant local checks and recorded the results below.
-- [ ] I verified the changed behavior against the issue's acceptance criteria.
-- [ ] For a release PR, GitHub validation and the Cloudflare preview passed.
+<!-- List the commands run and their results. -->
 
-### Test results and preview
+## Cloudflare preview review
 
-<!-- List the commands run, the Cloudflare preview URL, and a short description of what you verified. Add screenshots for visible changes. If a check does not apply, note that here. -->
+- [ ] GitHub validation and the Cloudflare preview build passed.
+- [ ] I checked the changed flow on the preview and compared it with the expected result.
 
-<!-- For changes to GIF export, timing, or color calibration, record the H6811 import and playback result, or note that hardware verification is pending. -->
+<!-- Record the preview URL, steps, and observed result. Include the browser and viewport if they affect the result. -->
+<!-- For visual changes, attach a screenshot or short recording and say what you checked, such as scroll text legibility, loop timing, or Street View readability. -->
+
+## H6811 playback review
+
+<!-- For changes to GIF export, timing, or color calibration, report Passed, Failed, or Pending. For other changes, record Not applicable. -->
+<!-- Export a representative GIF from the preview. Import it through Govee Home → Net Lights → DIY and play a full loop on the H6811. Record the fixture or GIF, app or firmware version if known, and what you observed about import, timing, and colors. Link a photo or recording if useful. -->
+
+<!-- Leave the merge to the release maintainer. -->
