@@ -1314,7 +1314,7 @@ function showProject(nextModel, savedProject, nextMode) {
   applyProject(project, nextMode);
 }
 
-function applyProject(project, mode) {
+function applyProject(project, mode, resumeTutorial = false) {
   $('built-prompt').hidden = true;
   $('built-prompt').value = '';
   artData.value = typeof project.response === 'string' ? project.response : '';
@@ -1324,7 +1324,7 @@ function applyProject(project, mode) {
   promptFeedback('copy-feedback', '');
   promptFeedback('prompt-idea-feedback', '');
   applyModelLayout(project);
-  aiTutorial.restoreWorkflow();
+  if (resumeTutorial) aiTutorial.restoreWorkflow();
   if (project.presetTitle || mode === 'preset') renderPresetCategory(project.presetTitle);
   setCreationMode(mode);
   refresh();
@@ -1388,5 +1388,5 @@ for (const id of draftFields) {
 }
 usePromptIdea.addEventListener('click', () => save());
 const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
-applyProject(initialProject, creationMode);
+applyProject(initialProject, creationMode, true);
 renderRecentProjects();
