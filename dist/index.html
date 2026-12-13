@@ -68,7 +68,7 @@
       <div class="actions">
         <button class="button compact" id="scroll-play" type="button" aria-pressed="false">Play preview</button>
         <button class="button compact" id="scroll-restart" type="button">Restart</button>
-        <button class="button compact" data-street-view="scroll-canvas" aria-controls="scroll-canvas" type="button" aria-pressed="false">Street View</button>
+        <button class="button compact" data-street-view="scroll-canvas" aria-controls="scroll-canvas" type="button">Show on House</button>
         <button class="button accent" id="scroll-download" type="button">Download text GIF</button>
       </div>
       <p id="scroll-duration"></p>
@@ -88,7 +88,7 @@
         <canvas id="preset-preview" width="400" height="120" role="img" aria-labelledby="preset-title" aria-describedby="preset-description"></canvas>
         <div class="actions preset-actions">
           <button class="button compact" id="preset-play" type="button" aria-pressed="false">Play preview</button>
-          <button class="button compact" data-street-view="preset-preview" aria-controls="preset-preview" type="button" aria-pressed="false">Street View</button>
+          <button class="button compact" data-street-view="preset-preview" aria-controls="preset-preview" type="button">Show on House</button>
           <button class="button compact" id="preset-download" type="button">Download preset GIF</button>
         </div>
         <label for="preset-placement">Use in your project</label>
@@ -105,7 +105,7 @@
         <div class="actions" data-drawing hidden><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="clear" class="button compact" type="button">Clear</button></div>
       </div>
       <div class="stage">
-        <canvas id="canvas" width="800" height="240" tabindex="-1" aria-label="40 by 12 animation preview."></canvas>
+        <canvas id="canvas" width="800" height="240" tabindex="-1" aria-label="40 by 12 animation preview. Net View."></canvas>
       </div>
       <div class="canvas-tools" data-drawing hidden>
         <div class="tools" aria-label="Drawing tools">
@@ -120,10 +120,10 @@
       </div>
       <div class="color-settings">
         <div class="color-controls">
-          <button id="net-preview" class="button compact" type="button" aria-pressed="false" aria-describedby="profile-note">Net Preview</button>
-          <button class="button compact" data-street-view="canvas" aria-controls="canvas" type="button" aria-pressed="false">Street View</button>
+          <button id="net-preview" class="button compact" type="button" aria-controls="canvas" aria-describedby="profile-note">Show GIF View</button>
+          <button class="button compact" data-street-view="canvas" aria-controls="canvas" type="button">Show on House</button>
         </div>
-        <p id="profile-note">Preview the H6811’s LED dots, glow, and estimated playback colors.</p>
+        <p id="profile-note">Net View shows LED dots, glow, and estimated H6811 colors.</p>
       </div>
     </section>
     <aside class="sidebar" aria-label="Art and animation settings">

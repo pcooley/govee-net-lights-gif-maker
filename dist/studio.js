@@ -273,7 +273,7 @@ function loadProject(project = restore()) {
 
 migrateLegacyProjects();
 const initialProject = loadProject();
-let netPreview = false;
+let netPreview = true;
 let creationMode = creationModes.includes(initialProject.mode) ? initialProject.mode : 'prompt';
 let tool = 'draw';
 let ink = colors[0][1];
@@ -741,9 +741,10 @@ function syncEditorCanvasLabel() {
   const street = canvas.classList.contains('street-view');
   const editable = creationMode === 'draw' && !street;
   canvas.tabIndex = editable ? 0 : -1;
-  canvas.setAttribute('aria-label', street ? 'Street view of the animation on a garage-mounted net.'
-    : editable ? WIDTH + ' by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool.'
-      : WIDTH + ' by 12 animation preview.');
+  const view = netPreview ? 'Net View' : 'GIF View';
+  canvas.setAttribute('aria-label', street ? 'House preview of the animation on a garage-mounted net.'
+    : editable ? WIDTH + ' by 12 pixel editor. ' + view + '. Use arrow keys to move and Space to apply the selected tool.'
+      : WIDTH + ' by 12 animation preview. ' + view + '.');
 }
 
 function setCreationMode(mode) {
@@ -1075,16 +1076,30 @@ function setStreetView(button, enabled) {
   const target = $(button.dataset.streetView);
   target.classList.toggle('street-view', enabled);
   target.height = Math.round(target.width * (enabled ? streetViewHeight / streetViewWidth : HEIGHT / WIDTH));
-  button.setAttribute('aria-pressed', String(enabled));
-  if (target === canvas) syncEditorCanvasLabel();
+  button.textContent = enabled ? 'Exit House Preview' : 'Show on House';
+  if (target === canvas) syncCanvasPreviewControls();
 }
 
 const editorStreetView = document.querySelector('[data-street-view="canvas"]');
-$('net-preview').addEventListener('click', () => {
-  const street = canvas.classList.contains('street-view');
-  netPreview = street || !netPreview;
-  if (street) setStreetView(editorStreetView, false);
-  $('net-preview').setAttribute('aria-pressed', String(netPreview));
+const previewSwitch = $('net-preview');
+
+function syncCanvasPreviewControls() {
+  const house = canvas.classList.contains('street-view');
+  previewSwitch.textContent = netPreview ? 'Show GIF View' : 'Show Net View';
+  $('grid').hidden = netPreview || house;
+  const note = $('profile-note');
+  if (house) note.textContent = 'House Preview shows the net mounted above a garage.';
+  else if (!netPreview) note.textContent = 'GIF View shows the animation as flat pixels.';
+  else note.textContent = model.calibrated
+    ? 'Net View shows LED dots, glow, and estimated H6811 colors.'
+    : 'Net View shows H6810 LED dots and glow in standard RGB.';
+  syncEditorCanvasLabel();
+}
+
+previewSwitch.addEventListener('click', () => {
+  netPreview = !netPreview;
+  if (canvas.classList.contains('street-view')) setStreetView(editorStreetView, false);
+  else syncCanvasPreviewControls();
   draw();
 });
 
@@ -1245,9 +1260,8 @@ const streetPreviewDraws = { canvas: draw, 'preset-preview': paintPresetPreview,
 document.querySelectorAll('[data-street-view]').forEach(button => {
   button.addEventListener('click', () => {
     const preview = button.dataset.streetView;
-    const enabled = button.getAttribute('aria-pressed') !== 'true';
+    const enabled = !$(preview).classList.contains('street-view');
     setStreetView(button, enabled);
-    if (preview === 'canvas') $('net-preview').setAttribute('aria-pressed', String(netPreview && !enabled));
     streetPreviewDraws[preview]();
   });
 });
@@ -1256,9 +1270,6 @@ function applyModelLayout(project) {
   $('net-model').value = modelId;
   $('editor-size').textContent = gridLabel() + ' pixels';
   $('intro-model').textContent = 'Create ' + gridLabel() + ' animated GIFs for your Govee ' + modelId + ' Net Lights.';
-  $('profile-note').textContent = model.calibrated
-    ? 'Preview the H6811’s LED dots, glow, and estimated playback colors.'
-    : 'Preview the H6810’s LED dots and glow in standard RGB.';
   const scrollCanvas = $('scroll-canvas');
   scrollCanvas.setAttribute('aria-label', WIDTH + ' by 12 LED preview of the scrolling message');
   for (const [target, scale] of [[canvas, 20], [$('preset-preview'), 10], [scrollCanvas, 20]]) {
@@ -1275,7 +1286,7 @@ function applyModelLayout(project) {
   }
   $('preset-load').textContent = $('preset-placement').value === 'replace' ? 'Replace with preset' : 'Add preset';
   syncPromptIdeaAction();
-  syncEditorCanvasLabel();
+  syncCanvasPreviewControls();
 }
 
 function showProject(nextModel, savedProject, nextMode) {

@@ -89,3 +89,40 @@ test('preset and scrolling previews and downloads use the selected layout', asyn
   await expect(page.locator('#scroll-canvas')).toHaveAttribute('width', '800');
   await exportGif(page, page.locator('#scroll-download'), 40);
 });
+
+test('defaults to Net View and restores each canvas view after the house preview', async ({ page }) => {
+  await page.goto(editorUrl);
+  const canvas = page.locator('#canvas');
+  const showHouse = page.getByRole('button', { name: 'Show on House', exact: true });
+  const exitHouse = page.getByRole('button', { name: 'Exit House Preview', exact: true });
+  const showGif = page.getByRole('button', { name: 'Show GIF View', exact: true });
+  const showNet = page.getByRole('button', { name: 'Show Net View', exact: true });
+
+  await expect(canvas).toHaveAccessibleName(/Net View/);
+  await expect(showGif).toBeVisible();
+  await showHouse.click();
+  await expect(canvas).toHaveAccessibleName(/House preview/);
+  await expect(canvas).toHaveAttribute('height', '430');
+  await exitHouse.click();
+  await expect(canvas).toHaveAccessibleName(/Net View/);
+
+  await showGif.click();
+  await expect(canvas).toHaveAccessibleName(/GIF View/);
+  await showHouse.click();
+  await exitHouse.click();
+  await expect(canvas).toHaveAccessibleName(/GIF View/);
+  await expect(canvas).toHaveAttribute('height', '240');
+
+  await page.getByRole('button', { name: 'Draw by hand' }).click();
+  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toBeVisible();
+  await showNet.click();
+  await expect(page.getByRole('button', { name: 'Grid', exact: true })).toBeHidden();
+  await expect(canvas).toHaveAttribute('tabindex', '0');
+  await page.getByLabel('Custom drawing color').fill('#ff00ff');
+  await canvas.press('Space');
+  await showGif.click();
+  const paintedPixel = await canvas.evaluate(element =>
+    Array.from(element.getContext('2d').getImageData(10, 10, 1, 1).data)
+  );
+  expect(paintedPixel).toEqual([255, 0, 255, 255]);
+});
