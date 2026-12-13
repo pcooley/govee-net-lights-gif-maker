@@ -13,9 +13,9 @@ async function fetchAsset(path) {
   return response;
 }
 
-async function compareAsset(path) {
+async function compareAsset(path, requestPath = path) {
   const expected = await readFile(resolve(assetDirectory, path));
-  const response = await fetchAsset(path);
+  const response = await fetchAsset(requestPath);
   if (!expected.equals(Buffer.from(await response.arrayBuffer()))) {
     throw new Error(path + ' does not match the expected release');
   }
@@ -24,10 +24,7 @@ async function compareAsset(path) {
 try {
   await compareAsset('release.json');
 
-  const homepage = await (await fetchAsset('/')).text();
-  if (!homepage.includes('<title>GIF Maker for Govee Net Lights</title>')) {
-    throw new Error('The homepage title did not match the GIF Maker');
-  }
+  await compareAsset('index.html', '/');
 
   const assets = (await readdir(assetDirectory)).filter(name => /\.(js|css)$/.test(name));
   if (!assets.includes('studio.js') || !assets.includes('studio.css')) {
