@@ -8,7 +8,12 @@ const netModels = new Map([
 ]);
 const preferenceKey = 'netlight-studio-preferred-model';
 const sessionProjects = new Map();
-const pendingResponses = new Map();
+const recentProjectsKey = 'netlight-studio-recent-projects-v1';
+const projectStorageLimit = 1_000_000;
+const creationModes = ['prompt', 'draw', 'preset', 'scroll'];
+const recentProjects = document.getElementById('recent-projects');
+let projectId;
+let exportedFilename;
 let modelId = 'H6811';
 try {
   const savedModel = localStorage.getItem(preferenceKey);
@@ -134,29 +139,131 @@ function motion(base, effect) {
 
 const starterScene = chooseStarterPreset(new Date().getMonth() + 1);
 
+function validTimeline(project, width) {
+  return project && Array.isArray(project.frames) && project.frames.length > 0 &&
+    project.frames.length <= LIMIT && project.frames.every(frame =>
+      Array.isArray(frame) && frame.length === width * HEIGHT &&
+      frame.every(pixel => Number.isInteger(pixel) && pixel >= 0 && pixel <= 0xffffff));
+}
+
+function readRecentProjects() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(recentProjectsKey));
+    if (saved && Array.isArray(saved.projects) && saved.active && typeof saved.active === 'object') {
+      return {
+        active: saved.active,
+        projects: saved.projects.filter(entry => entry && typeof entry.id === 'string' &&
+          netModels.has(entry.model) && typeof entry.filename === 'string' &&
+          Number.isFinite(entry.edited) && entry.project)
+      };
+    }
+  } catch (_) {
+    // An inaccessible or malformed store should not prevent editing.
+  }
+  return { active: {}, projects: [] };
+}
+
+function writeRecentProjects(saved) {
+  let encoded = JSON.stringify(saved);
+  // Budget two bytes per UTF-16 code unit, including the storage key.
+  while (2 * (recentProjectsKey.length + encoded.length) > projectStorageLimit && saved.projects.length > 1) {
+    const oldest = saved.projects.pop();
+    if (saved.active[oldest.model] === oldest.id) delete saved.active[oldest.model];
+    encoded = JSON.stringify(saved);
+  }
+  if (2 * (recentProjectsKey.length + encoded.length) > projectStorageLimit) return false;
+  localStorage.setItem(recentProjectsKey, encoded);
+  return true;
+}
+
+function encodeTimeline(animation) {
+  // A 24-bit RGB pixel takes exactly four base64 characters.
+  return animation.map(frame => btoa(frame.map(pixel =>
+    String.fromCharCode(pixel >>> 16, (pixel >>> 8) & 255, pixel & 255)).join('')));
+}
+
+function decodeProject(entry) {
+  const { project } = entry;
+  const cells = netModels.get(entry.model).width * HEIGHT;
+  if (!Array.isArray(project.frames) || !project.frames.length || project.frames.length > LIMIT) return;
+  try {
+    const animation = project.frames.map(encoded => {
+      if (typeof encoded !== 'string' || encoded.length !== cells * 4) throw new Error('Invalid frame size');
+      const rgb = atob(encoded);
+      if (rgb.length !== cells * 3) throw new Error('Invalid frame pixels');
+      return Array.from({ length: cells }, (_, i) =>
+        (rgb.charCodeAt(i * 3) << 16) | (rgb.charCodeAt(i * 3 + 1) << 8) | rgb.charCodeAt(i * 3 + 2));
+    });
+    return { ...project, id: entry.id, frames: animation };
+  } catch (_) {
+    // An unreadable entry should not affect the rest of the project list.
+  }
+}
+
+function legacyProject(id) {
+  try {
+    const profile = netModels.get(id);
+    const old = JSON.parse(localStorage.getItem(profile.storage));
+    if (validTimeline(old, profile.width)) return old;
+  } catch (_) {
+    // Keep editing when browser storage is blocked or the old draft is invalid.
+  }
+}
+
 function restore() {
   if (sessionProjects.has(modelId)) return sessionProjects.get(modelId);
-  try {
-    const saved = JSON.parse(localStorage.getItem(model.storage));
-    const valid = saved && Array.isArray(saved.frames) && saved.frames.length > 0 && saved.frames.length <= LIMIT &&
-      saved.frames.every(frame => Array.isArray(frame) && frame.length === WIDTH * HEIGHT &&
-        frame.every(pixel => Number.isInteger(pixel) && pixel >= 0 && pixel <= 0xffffff));
-    if (valid) return saved;
-  } catch (_) {
-    // A blocked or invalid browser store should not prevent editing.
-  }
+  const saved = readRecentProjects();
+  const entry = saved.projects.find(item => item.model === modelId && item.id === saved.active[modelId]);
+  const existing = (entry && decodeProject(entry)) || legacyProject(modelId);
+  if (existing) return existing;
   const frames = presetFramesForModel(starterScene);
   return { frames, frameNames: frames.map(() => starterScene[0]), selected: 0, fps: presetFps, starter: true };
+}
+
+function createProjectId() {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('');
+}
+
+function migrateLegacyProjects() {
+  const saved = readRecentProjects();
+  const migrated = [];
+  try {
+    for (const [id, profile] of netModels) {
+      const old = legacyProject(id);
+      if (!old) continue;
+      if (!saved.projects.some(entry => entry.model === id)) {
+        const entry = {
+          id: createProjectId(), model: id, edited: Date.now(),
+          project: { ...old, frames: encodeTimeline(old.frames) },
+          filename: projectName(old.frames, old.frameNames) + '-' + profile.width + 'x' + HEIGHT + '.gif'
+        };
+        saved.active[id] = entry.id;
+        saved.projects.push(entry);
+      }
+      migrated.push([id, profile.storage]);
+    }
+    if (migrated.length && writeRecentProjects(saved)) {
+      for (const [id, key] of migrated) {
+        if (saved.projects.some(entry => entry.model === id)) localStorage.removeItem(key);
+      }
+    }
+  } catch (_) {
+    // Retain the old copy if storage cannot be updated.
+  }
 }
 
 let frames;
 let frameNames;
 let selected;
 let fps;
-const draftFields = ['art-prompt', 'scroll-message', 'scroll-color', 'scroll-speed', 'scroll-intensity', 'scroll-category', 'scroll-effect'];
+const draftFields = [
+  'art-prompt', 'theme', 'effect', 'preset-category', 'preset-placement',
+  'scroll-message', 'scroll-color', 'scroll-speed', 'scroll-intensity', 'scroll-category', 'scroll-effect'
+];
 
-function loadProject() {
-  const project = restore();
+function loadProject(project = restore()) {
+  projectId = project.id;
+  exportedFilename = project.exportedFilename;
   frames = project.frames;
   frameNames = frames.map((_, index) => typeof project.frameNames?.[index] === 'string' ? project.frameNames[index] : '');
   selected = Number.isInteger(project.selected) && frames[project.selected] ? project.selected : 0;
@@ -164,9 +271,10 @@ function loadProject() {
   return project;
 }
 
+migrateLegacyProjects();
 const initialProject = loadProject();
 let netPreview = false;
-let creationMode = 'prompt';
+let creationMode = creationModes.includes(initialProject.mode) ? initialProject.mode : 'prompt';
 let tool = 'draw';
 let ink = colors[0][1];
 let grid = true;
@@ -178,15 +286,50 @@ const history = [];
 const current = () => frames[selected];
 const announce = message => { $('status').textContent = message; };
 
-function save(message) {
+function projectStatus(message = '') {
+  const status = $('project-status');
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function renderRecentProjects(saved = readRecentProjects()) {
+  const list = saved.projects.map(entry => new Option(
+    entry.filename + ' · ' + new Date(entry.edited).toLocaleString() + ' · ' + entry.model, entry.id
+  ));
+  recentProjects.replaceChildren(new Option('Recent projects', ''), new Option('New project', 'new'), ...list);
+}
+
+function save(message, filename) {
+  projectId ||= createProjectId();
+  if (filename) exportedFilename = filename;
+  const name = creationMode === 'scroll' ? scrollBaseName() :
+    creationMode === 'preset' && selectedPreset ? presetBaseName() : startingCanvasName();
+  const displayName = exportedFilename || name + '-' + WIDTH + 'x' + HEIGHT + '.gif';
   const draft = Object.fromEntries(draftFields.map(id => [id, $(id).value]));
-  const project = { frames, frameNames, selected, fps, draft };
+  const project = {
+    id: projectId, frames, frameNames, selected, fps, draft,
+    mode: creationMode, response: artData.value, presetTitle: selectedPreset?.title, exportedFilename
+  };
   sessionProjects.set(modelId, project);
   try {
-    localStorage.setItem(model.storage, JSON.stringify(project));
+    const saved = readRecentProjects();
+    saved.active[modelId] = projectId;
+    saved.projects = saved.projects.filter(entry => entry.id !== projectId);
+    saved.projects.unshift({
+      id: projectId, model: modelId, filename: displayName, edited: Date.now(),
+      project: { ...project, frames: encodeTimeline(frames) }
+    });
+    if (!writeRecentProjects(saved)) {
+      projectStatus('This project is too large to save in this browser.');
+      if (message) announce(message);
+      return;
+    }
+    renderRecentProjects(saved);
+    projectStatus();
     announce(message || 'Edits are saved in this browser.');
   } catch (_) {
-    announce((message ? message + ' ' : '') + 'Browser storage is unavailable.');
+    projectStatus('Browser storage is unavailable. Changes are kept until you close this page.');
+    if (message) announce(message);
   }
 }
 
@@ -634,12 +777,18 @@ function setCreationMode(mode) {
   }
 }
 
-$('prompt-mode').addEventListener('click', () => setCreationMode('prompt'));
-$('draw-mode').addEventListener('click', () => setCreationMode('draw'));
-$('preset-mode').addEventListener('click', () => setCreationMode('preset'));
-$('scroll-mode').addEventListener('click', () => setCreationMode('scroll'));
+function changeCreationMode(mode) {
+  if (creationMode === mode) return;
+  setCreationMode(mode);
+  save();
+}
+
+$('prompt-mode').addEventListener('click', () => changeCreationMode('prompt'));
+$('draw-mode').addEventListener('click', () => changeCreationMode('draw'));
+$('preset-mode').addEventListener('click', () => changeCreationMode('preset'));
+$('scroll-mode').addEventListener('click', () => changeCreationMode('scroll'));
 $('edit-imported').addEventListener('click', () => {
-  setCreationMode('draw');
+  changeCreationMode('draw');
   canvas.focus();
 });
 
@@ -680,7 +829,7 @@ function presetFramesForModel(scene) {
       frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)]));
 }
 
-function renderPresetCategory() {
+function renderPresetCategory(title) {
   const gallery = $('preset-gallery');
   gallery.replaceChildren();
   for (const scene of presetCatalog[presetCategory.value]) {
@@ -698,9 +847,12 @@ function renderPresetCategory() {
     const name = document.createElement('span');
     name.textContent = title;
     button.append(thumbnail, name);
-    button.addEventListener('click', () => showPreset(preset, button));
+    button.addEventListener('click', () => {
+      showPreset(preset, button);
+      save();
+    });
     gallery.append(button);
-    if (gallery.children.length === 1) showPreset(preset, button);
+    if (gallery.children.length === 1 || preset.title === title) showPreset(preset, button);
   }
 }
 
@@ -713,7 +865,7 @@ function playPresetPreview() {
   }, 1000 / presetFps);
 }
 
-presetCategory.addEventListener('change', renderPresetCategory);
+presetCategory.addEventListener('change', () => renderPresetCategory());
 $('preset-play').addEventListener('click', () => {
   if (presetPreviewTimer) stopPresetPreview();
   else playPresetPreview();
@@ -738,9 +890,12 @@ $('preset-load').addEventListener('click', () => {
   }, true);
   $('play').focus();
 });
+function presetBaseName() {
+  return selectedPreset.title.toLowerCase().match(/[a-z0-9]+/g).join('-');
+}
+
 $('preset-download').addEventListener('click', () => {
-  const name = selectedPreset.title.toLowerCase().match(/[a-z0-9]+/g).join('-');
-  downloadAnimation(selectedPreset.frames, presetFps, gifFilename(name));
+  downloadAnimation(selectedPreset.frames, presetFps, gifFilename(presetBaseName()));
 });
 
 async function copyChatPrompt(frameCount) {
@@ -787,11 +942,15 @@ function resetCheckedArt() {
   promptFeedback('apply-feedback', '');
 }
 
-artData.addEventListener('input', resetCheckedArt);
+artData.addEventListener('input', () => {
+  resetCheckedArt();
+  save();
+});
 $('clear-art').addEventListener('click', () => {
   artData.value = '';
   resetCheckedArt();
   artData.focus();
+  save();
 });
 
 $('check-art').addEventListener('click', () => {
@@ -903,14 +1062,18 @@ $('net-preview').addEventListener('click', () => {
 });
 
 function startingCanvasName() {
-  const index = frames.findIndex(frame => frame.some(Boolean));
+  return projectName(frames, frameNames);
+}
+
+function projectName(animation, names) {
+  const index = animation.findIndex(frame => frame.some(Boolean));
   if (index === -1) return 'blank-canvas';
 
-  const words = frameNames[index].normalize('NFKC').toLowerCase().match(/\p{L}[\p{L}\p{M}\p{N}]*|\p{N}+/gu);
+  const words = (typeof names?.[index] === 'string' ? names[index] : '').normalize('NFKC').toLowerCase().match(/\p{L}[\p{L}\p{M}\p{N}]*|\p{N}+/gu);
   if (words) return [...words.join('-')].slice(0, 44).join('').replace(/-$/, '');
 
   let hash = 2166136261;
-  for (const pixel of frames[index]) hash = Math.imul(hash ^ pixel, 16777619);
+  for (const pixel of animation[index]) hash = Math.imul(hash ^ pixel, 16777619);
   return 'custom-canvas-' + (hash >>> 0).toString(16).padStart(8, '0');
 }
 
@@ -932,7 +1095,7 @@ function downloadAnimation(animation, frameRate, filename) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
   const profile = model.calibrated ? 'H6811 Video Calibrated' : 'standard RGB';
-  announce('Exported a ' + gridLabel() + ' GIF with ' + profile + ' colors (' + (bytes.length / 1024).toFixed(1) + ' KB).');
+  save('Exported a ' + gridLabel() + ' GIF with ' + profile + ' colors (' + (bytes.length / 1024).toFixed(1) + ' KB).', filename);
 }
 
 $('export').addEventListener('click', () => downloadAnimation(frames, fps, gifFilename()));
@@ -1029,6 +1192,7 @@ for (const [emoji, [name]] of scrollEmoji) {
     scrollInput.setRangeText(emoji, scrollInput.selectionStart, scrollInput.selectionEnd, 'end');
     refreshScrollPreview(true);
     scrollInput.focus();
+    save();
   });
   $('scroll-emoji').append(button);
 }
@@ -1042,9 +1206,13 @@ $('scroll-download').addEventListener('click', () => {
   if (!scrollSettings) return;
   const { message, color, effect, intensity, rate, total } = scrollSettings;
   const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index, WIDTH));
-  const name = scrollInput.value.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().match(/[a-z0-9]+/g);
-  downloadAnimation(animation, rate, gifFilename(name?.join('-').slice(0, 44) || 'scrolling-text'));
+  downloadAnimation(animation, rate, gifFilename(scrollBaseName()));
 });
+
+function scrollBaseName() {
+  const words = scrollInput.value.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().match(/[a-z0-9]+/g);
+  return words?.join('-').slice(0, 44) || 'scrolling-text';
+}
 
 const streetPreviewDraws = { canvas: draw, 'preset-preview': paintPresetPreview, 'scroll-canvas': paintScrollPreview };
 document.querySelectorAll('[data-street-view]').forEach(button => {
@@ -1078,53 +1246,99 @@ function applyModelLayout(project) {
     field.value = project.draft?.[id] ?? defaultDraft.get(id);
     if (field instanceof HTMLSelectElement && field.selectedIndex < 0) field.selectedIndex = 0;
   }
+  $('preset-load').textContent = $('preset-placement').value === 'replace' ? 'Replace with preset' : 'Add preset';
   syncPromptIdeaAction();
   syncEditorCanvasLabel();
 }
 
-$('net-model').addEventListener('change', event => {
-  const next = event.target.value;
-  if (!netModels.has(next) || next === modelId) return;
+function showProject(nextModel, savedProject, nextMode) {
   stop();
   stopScrollPreview();
   stopPresetPreview();
   inspirationRequest?.abort();
-  pendingResponses.set(modelId, artData.value);
-  modelId = next;
-  model = netModels.get(next);
+  modelId = nextModel;
+  model = netModels.get(nextModel);
   WIDTH = model.width;
   history.length = 0;
   keyboard = pointer = null;
   scrollSettings = selectedPreset = null;
   $('frames').replaceChildren();
+  const project = loadProject(savedProject);
+  applyProject(project, nextMode);
+}
+
+function applyProject(project, mode) {
   $('built-prompt').hidden = true;
   $('built-prompt').value = '';
-  artData.value = pendingResponses.get(modelId) ?? '';
+  artData.value = typeof project.response === 'string' ? project.response : '';
   $('import-prompt-step').hidden = !artData.value;
   $('run-prompt-step').hidden = true;
   resetCheckedArt();
   promptFeedback('copy-feedback', '');
   promptFeedback('prompt-idea-feedback', '');
-  const project = loadProject();
   applyModelLayout(project);
-  setCreationMode(creationMode);
+  if (project.presetTitle || mode === 'preset') renderPresetCategory(project.presetTitle);
+  setCreationMode(mode);
   refresh();
-  if (creationMode === 'prompt') autoplayStarter(project);
-  try {
-    localStorage.setItem(preferenceKey, modelId);
-    announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
-  } catch (_) {
-    announce('Switched to ' + modelId + '. Browser storage is unavailable.');
-  }
-});
-
-for (const id of draftFields) $(id).addEventListener(id === 'scroll-category' ? 'change' : 'input', () => save());
-usePromptIdea.addEventListener('click', () => save());
-const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
-function autoplayStarter(project) {
-  if (project.starter && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+  if (mode === 'prompt' && project.starter && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
 }
 
-applyModelLayout(initialProject);
-refresh();
-autoplayStarter(initialProject);
+function rememberPreferredModel() {
+  try {
+    localStorage.setItem(preferenceKey, modelId);
+  } catch (_) {
+    projectStatus('Browser storage is unavailable. Changes are kept until you close this page.');
+  }
+}
+
+$('net-model').addEventListener('change', event => {
+  const next = event.target.value;
+  if (!netModels.has(next) || next === modelId) return;
+  showProject(next, undefined, creationMode);
+  rememberPreferredModel();
+  announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
+});
+
+recentProjects.addEventListener('change', () => {
+  const id = recentProjects.value;
+  recentProjects.value = '';
+  if (!id) return;
+  if (id === 'new') {
+    showProject(modelId, { frames: [empty()], frameNames: [''], selected: 0, fps: 6 }, 'draw');
+    save('Started a new project.');
+    return;
+  }
+  const saved = readRecentProjects();
+  const entry = saved.projects.find(item => item.id === id);
+  const project = entry && decodeProject(entry);
+  if (!project) {
+    renderRecentProjects(saved);
+    projectStatus('This project is no longer available in browser storage.');
+    return;
+  }
+
+  const mode = creationModes.includes(project.mode) ? project.mode : 'prompt';
+  showProject(entry.model, project, mode);
+  sessionProjects.set(modelId, project);
+  saved.active[modelId] = id;
+  try {
+    writeRecentProjects(saved);
+    projectStatus();
+  } catch (_) {
+    projectStatus('The project opened, but the browser could not remember your selection.');
+  }
+  rememberPreferredModel();
+  announce('Opened ' + entry.filename + '.');
+});
+
+window.addEventListener('storage', event => {
+  if (event.key === recentProjectsKey || event.key === null) renderRecentProjects();
+});
+
+for (const id of draftFields) {
+  $(id).addEventListener($(id) instanceof HTMLSelectElement ? 'change' : 'input', () => save());
+}
+usePromptIdea.addEventListener('click', () => save());
+const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
+applyProject(initialProject, creationMode);
+renderRecentProjects();

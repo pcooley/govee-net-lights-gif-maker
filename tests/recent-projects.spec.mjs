@@ -1,0 +1,79 @@
+import { test, expect } from '@playwright/test';
+
+const editorUrl = new URL('../dist/index.html', import.meta.url).href;
+const storageKey = 'netlight-studio-recent-projects-v1';
+
+test('recalls separate edits by filename, local time, and model', async ({ page }) => {
+  await page.goto(editorUrl);
+  const projects = page.getByLabel('Recent projects');
+  const model = page.getByLabel('Net light model');
+  const frameCount = page.locator('#frame-count');
+  await projects.selectOption('new');
+  await page.getByRole('button', { name: 'Blank frame' }).click();
+  await page.locator('#speed').selectOption('4');
+
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export GIF' }).click();
+  const filename = (await downloadEvent).suggestedFilename();
+  const first = await page.evaluate(key => {
+    const { id, edited } = JSON.parse(localStorage.getItem(key)).projects[0];
+    return { id, labelTime: new Date(edited).toLocaleString() };
+  }, storageKey);
+  await expect(projects.locator('option').filter({ hasText: filename })).toHaveText(
+    filename + ' · ' + first.labelTime + ' · H6811'
+  );
+
+  await model.selectOption('H6810');
+  await projects.selectOption('new');
+  await expect(frameCount).toHaveText('1 frame');
+  await page.getByRole('button', { name: 'Scrolling text', exact: true }).click();
+  await page.getByLabel('Message', { exact: true }).fill('Happy holidays');
+  await page.locator('#scroll-speed').selectOption('10');
+  await page.reload();
+  await expect(model).toHaveValue('H6810');
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Happy holidays');
+  await expect(page.locator('#scroll-speed')).toHaveValue('10');
+
+  await projects.selectOption(first.id);
+  await expect(model).toHaveValue('H6811');
+  await expect(frameCount).toHaveText('2 frames');
+  await expect(page.locator('#speed')).toHaveValue('4');
+  await page.reload();
+  await expect(frameCount).toHaveText('2 frames');
+  await projects.selectOption(await projects.locator('option').filter({ hasText: 'happy-holidays-20x12.gif' }).getAttribute('value'));
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Happy holidays');
+});
+
+test('evicts oldest projects inside the 1 MB budget and keeps the previous save on an oversized edit', async ({ page }) => {
+  await page.goto(editorUrl);
+  const projects = page.getByLabel('Recent projects');
+  const putResponse = count => page.locator('#art-data').evaluate((field, size) => {
+    field.value = 'x'.repeat(size);
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  }, count);
+
+  await putResponse(200_000);
+  const oldest = await projects.locator('option').last().getAttribute('value');
+  for (let i = 0; i < 2; i++) {
+    await projects.selectOption('new');
+    await putResponse(200_000);
+  }
+  const snapshot = await page.evaluate(key => localStorage.getItem(key), storageKey);
+  expect(2 * (storageKey.length + snapshot.length)).toBeLessThanOrEqual(1_000_000);
+  expect(JSON.parse(snapshot).projects).toHaveLength(2);
+  expect(JSON.parse(snapshot).projects.map(project => project.id)).not.toContain(oldest);
+
+  await putResponse(510_000);
+  await expect(page.locator('#project-status')).toContainText('too large to save');
+  expect(await page.evaluate(key => localStorage.getItem(key), storageKey)).toBe(snapshot);
+});
+
+test('keeps the editor usable when local storage refuses writes', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };
+  });
+  await page.goto(editorUrl);
+  await page.getByRole('button', { name: 'Blank frame' }).click();
+  await expect(page.locator('#frame-count')).toHaveText('19 frames');
+  await expect(page.locator('#project-status')).toContainText('Browser storage is unavailable');
+});
