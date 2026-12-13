@@ -768,8 +768,8 @@ function setCreationMode(mode) {
   const workspace = document.querySelector('.workspace');
   workspace.dataset.mode = mode;
   workspace.hidden = browsing || scrolling;
-  $('export').hidden = browsing || scrolling;
-  $('social-export').hidden = browsing || scrolling;
+  $('export-actions').hidden = browsing || scrolling;
+  $('export-options').open = false;
   $('preset-library').hidden = !browsing;
   $('scroll-text').hidden = !scrolling;
   $('prompt-workflow').hidden = mode !== 'prompt';
@@ -1227,7 +1227,20 @@ function encodeSocialGif() {
   });
 }
 
+const exportOptions = $('export-options');
+const exportOptionsToggle = exportOptions.querySelector('summary');
+document.addEventListener('click', event => {
+  if (exportOptions.open && !exportOptions.contains(event.target)) exportOptions.open = false;
+});
+exportOptions.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !exportOptions.open) return;
+  exportOptions.open = false;
+  exportOptionsToggle.focus();
+});
+
 $('social-export').addEventListener('click', () => {
+  exportOptions.open = false;
+  exportOptionsToggle.focus();
   try {
     downloadGifBytes(encodeSocialGif(), gifFilename().replace(/\.gif$/, '-social.gif'));
     announce('Downloaded a 1080 × 1080 social GIF.');

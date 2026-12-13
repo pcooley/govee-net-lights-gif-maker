@@ -22,7 +22,22 @@ test('exports a square looping LED preview alongside the native device GIF', asy
     return { file, gif: parseGIF(Uint8Array.from(bytes).buffer) };
   }
 
-  const social = await download('Export Social GIF');
+  const more = page.getByLabel('More export options');
+  const alternative = 'Download high-res GIF for social media';
+  const socialButton = page.getByRole('button', { name: alternative });
+  await expect(socialButton).toBeHidden();
+  await more.click();
+  await expect(socialButton).toBeVisible();
+  await socialButton.press('Escape');
+  await expect(more).toBeFocused();
+  await expect(socialButton).toBeHidden();
+
+  const native = await download('Export GIF');
+  expect([native.gif.lsd.width, native.gif.lsd.height]).toEqual([40, 12]);
+
+  await more.click();
+  const social = await download(alternative);
+  await expect(socialButton).toBeHidden();
   expect(social.file.suggestedFilename()).toMatch(/-social\.gif$/);
   expect([social.gif.lsd.width, social.gif.lsd.height]).toEqual([1080, 1080]);
   expect(social.gif.frames.some(frame => frame.application?.id === 'NETSCAPE2.0')).toBe(true);
@@ -36,7 +51,4 @@ test('exports a square looping LED preview alongside the native device GIF', asy
   expect(pixel(frames[0], x, y)[0]).toBeGreaterThan(145);
   expect(pixel(frames[0], x + 8, y)[0]).toBeLessThan(pixel(frames[0], x, y)[0]);
   expect(pixel(frames[1], x, y)[0]).toBeLessThan(60);
-
-  const native = await download('Export GIF');
-  expect([native.gif.lsd.width, native.gif.lsd.height]).toEqual([40, 12]);
 });
