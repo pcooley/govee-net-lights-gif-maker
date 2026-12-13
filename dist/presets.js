@@ -114,7 +114,7 @@ const presetCatalog = {
     ['Bat Ballerinas', 'A trio of bats dips under a crescent moon.', 'stars', ['moon', 'still', 32], ['bat', 'parade']],
     ['Black Cat Moonwalk', 'A black cat slides under a golden moon.', 'stars', ['moon', 'still', 30], ['cat', 'travel']],
     ['Candy Lane', 'Wrapped sweets march from door to door.', 'embers', ['candy', 'parade']],
-    ['Bubble Brew', 'A potion bobs under rising bubbles.', 'bubbles', ['potion', 'bob']],
+    ["Witches' Warning", 'BOO! scrolls past drifting purple embers with a ghost close behind.', 'witches'],
     ['Broom Flight', 'A tiny broom swoops through a purple sky.', 'stars', ['broom', 'travel'], ['moon', 'still', 31]],
     ['Haunted Windows', 'A ghost bounces between two glowing houses.', 'embers', ['house', 'still', 6], ['house', 'still', 31], ['ghost', 'sway']],
     ['Spider Yo-Yo', 'A little purple spider climbs its silk thread.', 'stars', ['spider', 'hang']],
@@ -137,23 +137,23 @@ const presetCatalog = {
     ['Dreidel Spin', 'Three dreidels turn and wobble on their tips.', 'stars', ['dreidel', 'spin', 7], ['dreidel', 'spin', 19, 4], ['dreidel', 'spin', 31, 9]],
     ['Gelt Toss', 'Chocolate coins rise and fall in golden arcs.', 'stars', ['gelt', 'parade']],
     ['Latke Flip', 'Golden potato pancakes make a little pan flip.', 'embers', ['latke', 'spin', 13], ['latke', 'spin', 26, 5]],
-    ['Jelly Doughnut Hop', 'Jelly doughnuts do a cheerful bounce.', 'confetti', ['doughnut', 'parade']],
+    ["Gelt Rush", 'Gold coins roll across the net and flip from face to edge.', 'geltRush'],
     ['Candle in the Window', 'Two frosty windows frame a glowing candle.', 'snow', ['window', 'still', 7], ['candle', 'flicker'], ['window', 'still', 31]],
     ['Sing Together', 'Musical notes drift beside the lit hanukkiah.', 'hanukkiah', ['music', 'bob', 3], ['music', 'bob', 36, 7]],
-    ['Dreidel and Gelt', 'A spinning dreidel sits between bouncing coins.', 'stars', ['dreidel', 'spin'], ['gelt', 'bob', 7], ['gelt', 'bob', 31, 8]],
+    ["Spin, Dreidel!", 'SPIN scrolls across the net ahead of a turning dreidel.', 'spin'],
     ['Hanukkah Gifts', 'Ribboned boxes bob against winter stars.', 'snow', ['gift', 'parade']],
-    ['After the Candles', 'Dreidels wobble beside a plate of latkes.', 'stars', ['dreidel', 'spin', 6], ['latke', 'low'], ['dreidel', 'spin', 33, 5]]
+    ["Eight Nights", 'The shamash lights the eight candles one night at a time.', 'eightNights']
   ],
   'Christmas': [
     ['Sleigh Ride', 'A bright red sleigh and reindeer glide across the snow.', 'snow', ['sleigh', 'travel', 0], ['deer', 'travel', 10]],
     ['Tree Topper', 'A golden star twinkles above a decorated tree.', 'snow', ['tree', 'low'], ['spark', 'twinkle']],
     ['Stocking Swing', 'Three red stockings sway on the mantel.', 'embers', ['sock', 'parade']],
-    ['Gingerbread Dance', 'Three little cookies do a synchronized jig.', 'stars', ['cookie', 'parade']],
+    ["Run, Gingerbread!", 'A cookie with icing and candy buttons runs from one edge to the other.', 'gingerRun'],
     ['Candy Cane Lane', 'Peppermint canes bounce in a striped parade.', 'snow', ['cane', 'parade']],
     ['Reindeer Recess', 'Two reindeer skip toward and away from each other.', 'ice', ['deer', 'slide', 10], ['deer', 'slide', 28, 8]],
     ['Presents Under the Tree', 'A pair of gifts wiggles beside a decorated tree.', 'stars', ['tree', 'still'], ['gift', 'sway', 7], ['gift', 'sway', 31, 8]],
     ['Yuletide Bells', 'Golden bells rock from side to side in falling snow.', 'snow', ['bell', 'sway', 10], ['bell', 'sway', 28, 8]],
-    ['Cookie and Cocoa', 'A cookie dances beside a mug of cocoa.', 'snow', ['cookie', 'bob', 12], ['mug', 'sway', 27]],
+    ["Cocoa Steam", 'Curling steam rises from a striped mug as HOT COCOA scrolls by.', 'cocoa'],
     ['Christmas Village', 'Three cottages glow as snow drifts by.', 'snow', ['cabin', 'flicker', 7], ['cabin', 'flicker', 19, 3], ['cabin', 'flicker', 31, 8]]
   ],
   'Lunar New Year': [
@@ -174,8 +174,8 @@ const presetCatalog = {
     ['Surprise Boxes', 'Three gift lids pop open with a different surprise inside.', 'confetti', ['gift', 'surprise', 7], ['gift', 'surprise', 19, 4], ['gift', 'surprise', 31, 8]],
     ['Party Hat Parade', 'Three party hats take turns dancing.', 'stars', ['hat', 'parade']],
     ['Cupcake Choir', 'Cupcakes bounce in a frosting-colored line.', 'confetti', ['cupcake', 'parade']],
-    ['Party Horns', 'Two gold horns lean out as confetti flies.', 'confetti', ['horn', 'slide', 8], ['horn', 'slide', 31, 8]],
-    ['Birthday Bunting', 'Flags wave above a candlelit cake.', 'stars', ['flag', 'high', 6], ['flag', 'high', 20], ['flag', 'high', 34], ['cake', 'low']],
+    ["Confetti Countdown", 'Count down from 3 to 1, then watch a burst of color fan out.', 'countdown'],
+    ["Make a Wish", 'MAKE A WISH scrolls by with a candlelit cake at the end.', 'wish'],
     ['Hooray Hearts', 'Big pink hearts float up between tiny stars.', 'stars', ['heart', 'parade']],
     ['Golden Milestone', 'A gold star rises above two little gifts.', 'fireworks', ['star', 'bob'], ['gift', 'low', 7], ['gift', 'low', 32]],
     ['Dance Break', 'A music note bounces between two party hats.', 'confetti', ['music', 'bob'], ['hat', 'sway', 6], ['hat', 'sway', 33, 8]]
@@ -199,7 +199,7 @@ const presetCatalog = {
     ['Sailboat Regatta', 'Two sailboats rock on rolling waves.', 'water', ['boat', 'sway', 9], ['boat', 'sway', 29, 8]],
     ['Seashell Shuffle', 'Striped shells sit under gently moving waves.', 'water', ['shell', 'parade']],
     ['Beach Umbrella', 'A striped umbrella sways beside a crab.', 'sand', ['umbrella', 'sway', 12], ['crab', 'slide', 28]],
-    ['Ice Pop Party', 'Three icy treats wiggle in the summer sun.', 'confetti', ['icePop', 'parade']],
+    ["Surf's Up", 'SURF\'S UP scrolls over rolling waves with a surfer following behind.', 'surf'],
     ['Surf’s Up', 'A tiny surfer rides a rolling wave across the net.', 'water', ['surfer', 'travel']],
     ['Turtle Crossing', 'A turtle paddles steadily past rising bubbles.', 'bubbles', ['turtle', 'crawl']],
     ['Fish School', 'A whole school swims past in a neat stagger.', 'water', ['fish', 'parade']]
@@ -214,14 +214,15 @@ const presetCatalog = {
     ['Block Builder', 'Colored blocks drop into a playful mosaic.', 'blocks'],
     ['Saucer Skip', 'A tiny saucer swoops between lines of stars.', 'stars', ['saucer', 'travel']],
     ['Comet Postcard', 'Two comets pass each other in the night.', 'stars', ['comet', 'slide', 10], ['comet', 'slide', 28, 8]],
-    ['Bonus Heart', 'A robot hops toward a glowing heart.', 'stars', ['robot', 'slide', 10], ['heart', 'bob', 28]]
+    ["Extra Life", 'An arcade heart fills from bottom to top, then flashes 1UP.', 'life']
   ]
 };
 
 const presetFrameCount = 18;
 const presetFps = 6;
 
-function buildPresetFrames(scene) {
+function buildPresetFrames(scene, width = 40) {
+  if (Object.hasOwn(extendedPresets, scene[2])) return buildExtendedPreset(scene[2], width);
   const [, , backdrop, ...sprites] = scene;
   return Array.from({ length: presetFrameCount }, (_, frame) => {
     const pixels = Array(40 * 12).fill(0);
@@ -403,8 +404,140 @@ function chooseStarterPreset(month, random = Math.random) {
   const other = [];
   for (const [category, scenes] of Object.entries(presetCatalog)) {
     const pool = presetMonths[category]?.includes(month) ? seasonal : other;
-    pool.push(...scenes);
+    pool.push(...scenes.filter(scene => !Object.hasOwn(extendedPresets, scene[2])));
   }
   const pool = seasonal.length && (!other.length || random() < .8) ? seasonal : other;
   return pool[Math.floor(random() * pool.length)];
+}
+
+
+const extendedPresets = {
+  witches: { message: 'BOO!', color: 'o', follower: 'ghost', draw({ frame, width, put }) {
+    for (let i = 0; i < 7; i++) put((width + (i * 7 - frame) % width) % width, i % 2 ? 10 : 0, 'v');
+  } },
+  geltRush: { count: width => width + 9, draw({ frame, width, sprite, put }) {
+    for (let i = 0; i < 3; i++) {
+      const x = (frame + Math.floor(i * (width + 9) / 3)) % (width + 9) - 5;
+      const y = 2 + i * 2;
+      if (x % 6 < 3) sprite('gelt', x, y);
+      else for (let row = 0; row < 5; row++) put(x + 2, y + row, row % 2 ? 'a' : 'y');
+    }
+  } },
+  spin: { message: 'SPIN', color: 's', follower: 'dreidel', drawFollower({ x, frame, sprite, stamp }) {
+    if (frame % 8 < 4) sprite('dreidel', x, 2);
+    else stamp('.c./.c./ccc/cbc/cwc/.c./.c.', x + 1, 2);
+  }, draw({ frame, width, put }) {
+    const x = (frame * 2) % (width + 8) - 4;
+    put(x, 10, 'y');
+    put(x - 3, 11, 'a');
+    put(x - 6, 10, 'y');
+  } },
+  eightNights: { count: 64, draw({ frame, width, put }) {
+    const spacing = Math.floor(width / 10);
+    const center = Math.floor(width / 2);
+    for (let i = -4; i <= 4; i++) {
+      const x = center + i * spacing;
+      const top = i === 0 ? 3 : 5;
+      for (let y = top; y <= 9; y++) put(x, y, 'b');
+      const night = i > 0 ? 5 - i : 4 - i;
+      if (i === 0 || frame >= night * 5) {
+        put(x, top - 1, 'o');
+        put(x, top - 2, (frame + i) % 5 ? 'y' : 'w');
+      }
+    }
+    for (let x = center - 4 * spacing; x <= center + 4 * spacing; x++) put(x, 9, 'b');
+    for (let x = center - 2; x <= center + 2; x++) put(x, 11, 'a');
+    put(center, 10, 'a');
+  } },
+  gingerRun: { count: 54, draw({ frame, width, stamp, put }) {
+    const x = Math.floor(frame * (width + 9) / 51) - 8;
+    if (x >= width) return;
+    const stride = Math.floor(frame / 3) % 2;
+    stamp('..ddd../.dwdwd./.ddddd./..dwd../ddddddd/.ddrdd./..ddd../.dd.dd.', x, 2);
+    put(x + (stride ? 0 : 1), 10, 'd');
+    put(x + (stride ? 5 : 6), 10, 'd');
+    put(x + (stride ? 0 : 1), 11, 'w');
+    put(x + (stride ? 5 : 6), 11, 'w');
+  } },
+  cocoa: { message: 'HOT COCOA', color: 'w', follower: 'mug', drawFollower({ x, frame, stamp, put }) {
+    stamp('rrrrr../rwwwryy/rwwwr.y/rrrrry./.rrr...', x, 5);
+    for (let i = 0; i < 4; i++) {
+      const phase = (frame + i * 3) % 12;
+      put(x + 1 + i % 2 + Math.round(Math.sin(phase * Math.PI / 6)), 4 - Math.floor(phase / 3), 's');
+    }
+  }, draw({ frame, width, put }) {
+    for (let i = 0; i < 5; i++) {
+      const x = (width + (i * 9 + frame) % width) % width;
+      put(x, 10 + (frame + i) % 2, i % 2 ? 'd' : 'a');
+      put(x + 1, 0, 's');
+    }
+  } },
+  countdown: { count: 52, draw({ frame, width, put, word }) {
+    if (frame < 30) {
+      word(String(3 - Math.floor(frame / 10)), Math.floor(width / 2) - 2, 'y');
+      return;
+    }
+    const distance = frame - 30;
+    for (let i = 0; i < 21; i++) {
+      const x = Math.floor(width / 2) + Math.round((i - 10) * distance / 9);
+      const y = 5 + Math.round((i % 7 - 3) * distance / 5);
+      put(x, y, 'ptycv'[i % 5]);
+    }
+  } },
+  wish: { message: 'MAKE A WISH', color: 'p', follower: 'cake', draw({ frame, width, put }) {
+    for (let x = 0; x < width; x++) {
+      if ((x + frame) % 4 === 0) put(x, 10, 'c');
+      if ((x + frame) % 4 === 2) put(x, 0, 'y');
+    }
+  } },
+  surf: { message: "SURF'S UP", color: 'y', follower: 'surfer', draw({ frame, width, put }) {
+    for (let x = 0; x < width; x++) {
+      const crest = 10 + Math.round(Math.sin((x + frame) * Math.PI / 5));
+      put(x, crest, 'c');
+      if (crest < 11) put(x, crest + 1, 'b');
+    }
+  } },
+  life: { count: 48, draw({ frame, width, put, word }) {
+    if (frame >= 30) {
+      const center = Math.floor((width - 15) / 2);
+      word('1UP', Math.min(center, frame - 42 + center), frame < 44 ? 'l' : 'w');
+      return;
+    }
+    const x = Math.floor((width - 7) / 2);
+    const rows = presetSprites.heart.split('/');
+    rows.forEach((row, y) => Array.from(row).forEach((key, column) => {
+      if (key !== '.') put(x + column, 3 + y, y < 6 - Math.floor(frame / 4) ? 'n' : 'r');
+    }));
+  } }
+};
+
+function buildExtendedPreset(name, width) {
+  const scene = extendedPresets[name];
+  const message = scene.message && buildScrollMessage(scene.message);
+  const count = typeof scene.count === 'function' ? scene.count(width) : scene.count ?? width + message.width + 15;
+  return Array.from({ length: count }, (_, frame) => {
+    const pixels = Array(width * 12).fill(0);
+    const put = (x, y, color) => {
+      if (x >= 0 && x < width && y >= 0 && y < 12 && presetColors[color]) {
+        pixels[y * width + x] = presetColors[color];
+      }
+    };
+    const stamp = (rows, left, top) => rows.split('/').forEach((row, y) => {
+      Array.from(row).forEach((color, x) => put(left + x, top + y, color));
+    });
+    const sprite = (id, x, y) => stamp(presetSprites[id], x, y);
+    const drawText = (text, left, color) => {
+      for (const [x, y] of text.pixels) put(left + x, y - 1, color);
+    };
+    const word = (text, x, color) => drawText(buildScrollMessage(text), x, color);
+    scene.draw({ frame, width, put, stamp, sprite, word });
+    if (message) {
+      const left = width - 1 - frame;
+      drawText(message, left, scene.color);
+      const x = left + message.width + 3;
+      if (scene.drawFollower) scene.drawFollower({ x, frame, put, stamp, sprite });
+      else sprite(scene.follower, x, 2);
+    }
+    return pixels;
+  });
 }

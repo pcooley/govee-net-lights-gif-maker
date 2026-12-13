@@ -826,6 +826,7 @@ function showPreset(preset, button) {
 }
 
 function presetFramesForModel(scene) {
+  if (Object.hasOwn(extendedPresets, scene[2])) return buildPresetFrames(scene, WIDTH);
   return buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
     Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
       frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)]));
@@ -845,7 +846,7 @@ function renderPresetCategory(title) {
     thumbnail.width = WIDTH;
     thumbnail.height = HEIGHT;
     thumbnail.setAttribute('aria-hidden', 'true');
-    paintCanvas(thumbnail, preset.frames[6], 1, false);
+    paintCanvas(thumbnail, preset.frames[Math.floor(preset.frames.length / 3)], 1, false);
     const name = document.createElement('span');
     name.textContent = title;
     button.append(thumbnail, name);
