@@ -77,3 +77,43 @@ test('keeps the editor usable when local storage refuses writes', async ({ page 
   await expect(page.locator('#frame-count')).toHaveText('19 frames');
   await expect(page.locator('#project-status')).toContainText('Browser storage is unavailable');
 });
+
+test('cancels or deletes a chosen saved project from Recent projects', async ({ page }) => {
+  await page.goto(editorUrl);
+  const projects = page.getByLabel('Recent projects');
+  const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+  await expect(projects.locator('option[value="delete"]')).toHaveCount(0);
+
+  await projects.selectOption('new');
+  const first = (await saved()).active.H6811;
+  await page.getByLabel('Net light model').selectOption('H6810');
+  await projects.selectOption('new');
+  await page.getByRole('button', { name: 'Blank frame' }).click();
+  const current = (await saved()).active.H6810;
+
+  const dialog = page.getByRole('dialog', { name: 'Delete a saved project' });
+  const choice = dialog.getByLabel('Project to delete');
+  const remove = dialog.getByRole('button', { name: 'Delete project', exact: true });
+  await projects.selectOption('delete');
+  await expect(remove).toBeDisabled();
+  await choice.selectOption(first);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  expect((await saved()).projects.map(project => project.id)).toEqual([current, first]);
+
+  await projects.selectOption('delete');
+  await choice.selectOption(first);
+  await remove.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#project-status')).toContainText('Deleted');
+  await expect(page.locator('#frame-count')).toHaveText('2 frames');
+  expect((await saved()).active).toEqual({ H6810: current });
+
+  await projects.selectOption('delete');
+  await choice.selectOption(current);
+  await remove.click();
+  await expect(page.locator('#frame-count')).toHaveText('1 frame');
+  expect(await saved()).toEqual({ active: {}, projects: [] });
+  await page.reload();
+  await expect(projects.locator('option')).toHaveCount(2);
+});
