@@ -4,12 +4,14 @@ Create custom animated GIFs for Govee H6811 (40 × 12) and H6810 (20 × 12) Net 
 
 ## Get started
 
-1. Download or clone this repository and open `dist/index.html` in a browser. No build step is required.
+1. Open [Netlight Studio](https://netlightstudio.com).
 2. Draw on the canvas and add frames to create an animation.
 3. Click **Export GIF** and save the file to the device running Govee Home.
 4. In Govee Home, open **Net Lights → DIY** and import the GIF.
 
 Choose your model in the header. The editor starts with H6811 and remembers your last choice and each model’s timeline in the current browser. Export a GIF when you’re ready to transfer it to another device.
+
+To run the editor locally, download or clone this repository and open `dist/index.html` in a browser. No build step is required.
 
 ## Validate changes
 
