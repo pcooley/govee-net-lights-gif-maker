@@ -21,3 +21,9 @@ Check any changed behavior outside this coverage in the browser or Cloudflare pr
 - The [tag deployment workflow](.github/workflows/deploy-tag.yml) reruns validation, deploys the exact tagged commit, and verifies the live homepage and release marker. Publish a version tag only when the maintainer explicitly requests a production release.
 - Confirm the workflow run passed and the tag and commit match [production's release marker](https://govee-net-lights-gif-maker.pcooley.workers.dev/release.json). Record the run and deployed revision on the issue or PR.
 - `current-release` is a tag that tracks the verified live version. Move it only after production verification and with maintainer authorization. Creating or moving it does not start a deployment.
+
+## Code Review Rules
+
+- Flag reproducible regressions in 40 × 12 animation import, Timeline operations, or GIF dimensions and frame count.
+- Flag changes that can bypass input validation, the production AI request budget, or credential boundaries.
+- Flag release changes that can deploy a different revision from the tested version tag or report success before verifying the live revision.
