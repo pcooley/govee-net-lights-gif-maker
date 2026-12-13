@@ -50,7 +50,8 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6) {
     'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED display. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
     'Draw horizontal runs as [x,y,"pixels"], measured from the top-left at (0,0). For example, [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
     'Put static art in "background" or use []. Each frame starts from that background. Redraw moving objects in every frame where they appear. Use [] for a frame that intentionally shows only the background.',
-    'Use one clear action that reads at the playback speed. For a walking character, move it across the grid and alternate its stride. Make the last pose lead back into the first without duplicating it.'
+    'Use one clear action that reads at the playback speed. For a walking character, move it across the grid and alternate its stride. Make the last pose lead back into the first without duplicating it.',
+    'If it helps the scene, scroll an object or scenery horizontally or vertically and wrap it around the grid. As pixels leave one edge, draw them at the opposite edge in the same frame. Split horizontal runs at the left or right edge and keep all coordinates within the grid. Match the motion across the last-to-first frame transition.'
   ] : [
     'Create one pixel-art image for a Govee ' + modelId + ' LED display with ' + WIDTH + ' columns and ' + HEIGHT + ' rows.',
     'Put the rows in top-to-bottom order. Each row must have exactly ' + WIDTH + ' characters.'
