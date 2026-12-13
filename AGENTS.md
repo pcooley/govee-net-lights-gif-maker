@@ -1,6 +1,6 @@
 # GIF Maker for Govee Net Lights
 
-The app lives in `dist/`. Cloudflare serves that directory and runs the AI inspiration endpoint in `worker/prompt-inspiration.mjs`. The H6811 display is 40 × 12 pixels.
+The app lives in `dist/`. Cloudflare serves that directory and runs the AI inspiration endpoint in `worker/prompt-inspiration.mjs`. The H6811 display is 40 × 12 pixels and the H6810 display is 20 × 12 pixels.
 
 ## Issues and pull requests
 
@@ -24,6 +24,6 @@ Check any changed behavior outside this coverage in the browser or Cloudflare pr
 
 ## Code Review Rules
 
-- Flag reproducible regressions in 40 × 12 animation import, Timeline operations, or GIF dimensions and frame count.
+- Flag reproducible regressions in either model’s animation import, Timeline operations, or GIF dimensions and frame count.
 - Flag changes that can bypass input validation, the production AI request budget, or credential boundaries.
 - Flag release changes that can deploy a different revision from the tested version tag or report success before verifying the live revision.

@@ -1,6 +1,6 @@
 # GIF Maker for Govee Net Lights
 
-Create custom 40 × 12 animated GIFs for Govee H6811 Net Lights and import them into Govee Home’s DIY mode.
+Create custom animated GIFs for Govee H6811 (40 × 12) and H6810 (20 × 12) Net Lights and import them into Govee Home’s DIY mode.
 
 ## Get started
 
@@ -9,7 +9,7 @@ Create custom 40 × 12 animated GIFs for Govee H6811 Net Lights and import them 
 3. Click **Export GIF** and save the file to the device running Govee Home.
 4. In Govee Home, open **Net Lights → DIY** and import the GIF.
 
-The editor saves your work in the current browser. Export a GIF when you’re ready to transfer it to another device.
+Choose your model in the header. The editor starts with H6811 and remembers your last choice and each model’s timeline in the current browser. Export a GIF when you’re ready to transfer it to another device.
 
 ## Validate changes
 

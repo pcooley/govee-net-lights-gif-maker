@@ -26,9 +26,9 @@ function promptArtSchema(frameCount) {
         type: 'array',
         ...count(3),
         prefixItems: [
-          { type: 'integer', minimum: 0, maximum: 39 },
+          { type: 'integer', minimum: 0, maximum: WIDTH - 1 },
           { type: 'integer', minimum: 0, maximum: 11 },
-          { type: 'string', minLength: 1, maxLength: 40, pattern: '^[.A-L]+(?![\\s\\S])' }
+          { type: 'string', minLength: 1, maxLength: WIDTH, pattern: '^[.A-L]+(?![\\s\\S])' }
         ],
         items: false
       }
@@ -37,7 +37,7 @@ function promptArtSchema(frameCount) {
     properties.rows = {
       type: 'array',
       ...count(12),
-      items: { type: 'string', minLength: 40, maxLength: 40, pattern: '^[.A-L]{40}$' }
+      items: { type: 'string', minLength: WIDTH, maxLength: WIDTH, pattern: '^[.A-L]{' + WIDTH + '}$' }
     };
   }
   schema.required = Object.keys(properties);
@@ -47,26 +47,26 @@ function promptArtSchema(frameCount) {
 function chatArtPrompt(description, frameCount = 1, frameRate = 6) {
   const animated = frameCount > 1;
   const directions = animated ? [
-    'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee H6811 LED net. The 40 × 12 display plays at ' + frameRate + ' frames per second.',
+    'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED net. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
     'Draw horizontal runs as [x,y,"pixels"], measured from the top-left at (0,0). For example, [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
     'Put static art in "background" or use []. Each frame starts from that background. Redraw moving objects in every frame where they appear. Use [] for a frame that intentionally shows only the background.',
     'Use one clear action that reads at the playback speed. For a walking character, move it across the grid and alternate its stride. Make the last pose lead back into the first without duplicating it.'
   ] : [
-    'Create one pixel-art image for a Govee H6811 LED net with 40 columns and 12 rows.',
-    'Put the rows in top-to-bottom order. Each row must have exactly 40 characters.'
+    'Create one pixel-art image for a Govee ' + modelId + ' LED net with ' + WIDTH + ' columns and 12 rows.',
+    'Put the rows in top-to-bottom order. Each row must have exactly ' + WIDTH + ' characters.'
   ];
 
   return [
     ...directions,
-    'Think of the 40 × 12 grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
+    'Think of the ' + gridLabel() + ' grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
     'Make the scene feel warm and playful. Give people one easy-to-spot reason to smile, such as an expressive pose, a cozy glow, or a small visual surprise that fits the scene.',
     'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
     'Return only one complete JSON object that matches this JSON Schema. No Markdown fences, explanations, comments, or omitted entries.',
     JSON.stringify(promptArtSchema(frameCount), null, 2),
     'Before replying, parse the final JSON and validate it against the schema if you can run a validator. Otherwise check every required field and count manually. Fix any failures and recheck before returning.',
     animated
-      ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ 40. Fill in every frame explicitly, even when a pose repeats.'
-      : 'Count all 12 rows and verify that each contains exactly 40 pixels.',
+      ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ ' + WIDTH + '. Fill in every frame explicitly, even when a pose repeats.'
+      : 'Count all 12 rows and verify that each contains exactly ' + WIDTH + ' pixels.',
     'Check that every pixel letter exists in the palette and that pixel strings contain no whitespace. Resolve any placeholders and confirm the JSON closes with all brackets and braces balanced.',
     (animated ? 'Scene and motion: ' : 'Scene description: ') + JSON.stringify(description)
   ].join('\n');
@@ -92,8 +92,8 @@ function loadPromptArt(input) {
 
   if (!Object.hasOwn(art, 'frames')) {
     if (!Array.isArray(art.rows) || art.rows.length !== HEIGHT ||
-        !art.rows.every(row => typeof row === 'string' && /^[.A-L]{40}$/.test(row))) {
-      throw new Error('Pixel data must contain 12 rows of 40 characters each.');
+        !art.rows.every(row => typeof row === 'string' && row.length === WIDTH && !/[^.A-L]/.test(row))) {
+      throw new Error('Pixel data must contain 12 rows of ' + WIDTH + ' characters each.');
     }
     return [[...art.rows.join('')].map(getColor)];
   }
@@ -111,7 +111,7 @@ function loadPromptArt(input) {
       const [x, y, pixels] = run;
       if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || y >= HEIGHT ||
           typeof pixels !== 'string' || !/^[.A-L]+$/.test(pixels) || x + pixels.length > WIDTH) {
-        throw new Error(label + ' has an invalid run. Use dots or A–L and stay inside the 40 × 12 display.');
+        throw new Error(label + ' has an invalid run. Use dots or A–L and stay inside the ' + gridLabel() + ' display.');
       }
       for (let i = 0; i < pixels.length; i++) frame[y * WIDTH + x + i] = getColor(pixels[i]);
     }
