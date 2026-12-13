@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101116">
-<meta name="description" content="Create custom animated GIFs for Govee H6810 and H6811 Net Lights and import them into Govee Home’s DIY mode.">
-<title>GIF Maker for Govee Net Lights</title>
+<meta name="description" content="Create custom animated GIFs for Govee Net Lights and Curtain Lights and import them into Govee Home’s DIY mode.">
+<title>GIF Maker for Govee Net and Curtain Lights</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
@@ -15,6 +15,8 @@
 <script defer src="scrolling-text.js"></script>
 <script defer src="street-preview.js"></script>
 <script defer src="ai-tutorial.js"></script>
+<script defer src="light-models.js"></script>
+<script defer src="curtain-presets.js"></script>
 <script defer src="studio.js"></script>
 </head>
 <body>
@@ -23,8 +25,6 @@
   <div class="header-actions">
     <a id="project-support" href="https://buymeacoffee.com/pcooley" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
     <select id="net-model" aria-label="Net light model">
-      <option value="H6811">H6811 · 40 × 12</option>
-      <option value="H6810">H6810 · 20 × 12</option>
     </select>
     <select id="recent-projects" aria-label="Recent projects" aria-describedby="project-status">
       <option value="">Recent projects</option>
@@ -36,7 +36,7 @@
 </header>
 <main>
   <section class="intro" aria-labelledby="title">
-    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="intro-model">Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p></div>
+    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="intro-model">Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p><p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p></div>
   </section>
   <div class="creation-modes actions" role="group" aria-label="How to create">
     <button class="button" id="prompt-mode" type="button" aria-pressed="true" aria-controls="prompt-workflow">Create with AI</button>
@@ -234,7 +234,7 @@
     </section>
   </div>
   <footer>
-    <span>Import your GIF in <strong>Govee Home → Net Lights → DIY</strong>.</span>
+    <span>Import your GIF in <strong>Govee Home → <span id="import-device">Net Lights</span> → DIY</strong>.</span>
     <a href="#prompt-workflow" id="restart-ai-tutorial">Restart AI tutorial</a>
     <span id="status" role="status">Edits are saved in this browser.</span>
     <nav class="footer-links" aria-label="Project links">

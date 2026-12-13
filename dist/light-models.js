@@ -1,0 +1,15 @@
+'use strict';
+
+const lightModels = new Map([
+  ['H6811', { width: 40, height: 12, name: 'Net Lights', feet: 9.4, calibrated: true, storage: 'netlight-studio-h6811-v1' }],
+  ['H6810', { width: 20, height: 12, name: 'Net Lights', feet: 4.7, storage: 'netlight-studio-h6810-v1' }],
+  ['H70B1', { width: 20, height: 26, name: 'Curtain Lights', curtain: true }],
+  ['H70B3', { width: 20, height: 26, name: 'Curtain Lights 2', curtain: true }],
+  ['H70B4', { width: 40, height: 26, name: 'Curtain Lights 2', curtain: true }],
+  ['H70B5', { width: 60, height: 26, name: 'Curtain Lights 2', curtain: true }],
+  ['H70B6', { width: 30, height: 32, name: 'Curtain Lights Pro', curtain: true }],
+  ['H70B8', { width: 32, height: 48, name: 'Lightwall', curtain: true }],
+  ['H70BC', { width: 20, height: 20, name: 'Netflix Curtain', curtain: true }]
+]);
+
+if (typeof module === 'object' && module.exports) module.exports = lightModels;
