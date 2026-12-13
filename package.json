@@ -1,0 +1,11 @@
+{
+  "name": "govee-net-lights-gif-maker",
+  "private": true,
+  "scripts": {
+    "validate": "sh scripts/validate.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "gifuct-js": "2.1.2"
+  }
+}
