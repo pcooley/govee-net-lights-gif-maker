@@ -1,0 +1,82 @@
+import { readFile } from 'node:fs/promises';
+import { test, expect } from '@playwright/test';
+import { decompressFrames, parseGIF } from 'gifuct-js';
+
+const editorUrl = new URL('../dist/index.html', import.meta.url).href;
+const animation = {
+  palette: { A: '#44aaff', B: '#ff8822' },
+  background: [[0, 11, 'BBBB']],
+  frames: Array.from({ length: 60 }, (_, index) => [[index % 40, Math.floor(index / 40), 'A']])
+};
+const validJson = JSON.stringify(animation);
+const withRun = run => JSON.stringify({ ...animation, frames: [[run], ...animation.frames.slice(1)] });
+
+test.beforeEach(async ({ page }) => {
+  await page.route(/^https?:/, route => route.abort());
+  await page.goto(editorUrl);
+  await page.getByLabel('What should appear and how should it move?').fill('A blue pixel moves across the grid');
+  await page.getByRole('spinbutton', { name: 'Animation frames' }).fill('60');
+  await page.getByRole('button', { name: 'Copy AI prompt' }).click();
+});
+
+async function checkResponse(page, input) {
+  await page.getByLabel('AI response JSON').fill(input);
+  await page.getByRole('button', { name: 'Check response' }).click();
+}
+
+test('rejects malformed JSON, off-grid runs, and undefined palette letters', async ({ page }) => {
+  for (const [input, message] of [
+    ['{"palette":', 'Paste the complete JSON response'],
+    [withRun([39, 0, 'AA']), 'Frame 1 has an invalid run'],
+    [withRun([0, 0, 'A A']), 'Frame 1 has an invalid run'],
+    [withRun([0, 0, 'C']), 'letter missing from the palette']
+  ]) {
+    await checkResponse(page, input);
+    await expect(page.locator('#import-feedback')).toContainText(message);
+    await expect(page.getByRole('button', { name: 'Keep existing frames and append' })).toBeHidden();
+    await expect(page.locator('#frame-count')).toHaveText('1 frame');
+  }
+});
+
+test('appends, enforces timeline capacity, replaces, plays, and exports 60 frames', async ({ page }) => {
+  const count = page.locator('#frame-count');
+  const append = page.getByRole('button', { name: 'Keep existing frames and append' });
+  const replace = page.getByRole('button', { name: 'Remove existing frames and import' });
+
+  await checkResponse(page, validJson);
+  await expect(page.locator('#import-feedback')).toContainText('60 valid 40 × 12 frames');
+  await append.click();
+  await expect(count).toHaveText('61 frames');
+
+  await checkResponse(page, validJson);
+  await append.click();
+  await expect(page.locator('#apply-feedback')).toContainText('holds up to 120 frames');
+  await expect(count).toHaveText('61 frames');
+  await replace.click();
+  await expect(count).toHaveText('60 frames');
+
+  await checkResponse(page, validJson);
+  await append.click();
+  await expect(count).toHaveText('120 frames');
+  await expect(page.getByRole('button', { name: 'Blank frame' })).toBeDisabled();
+
+  await checkResponse(page, validJson);
+  await replace.click();
+  await expect(count).toHaveText('60 frames');
+
+  const canvas = page.locator('#canvas');
+  const beforePlayback = await canvas.evaluate(element => element.toDataURL());
+  await page.locator('#play').click();
+  await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => canvas.evaluate(element => element.toDataURL())).not.toBe(beforePlayback);
+  await page.locator('#play').click();
+
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export GIF' }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(/\.gif$/);
+  const bytes = await readFile(await download.path());
+  const gif = parseGIF(Uint8Array.from(bytes).buffer);
+  expect([gif.lsd.width, gif.lsd.height]).toEqual([40, 12]);
+  expect(decompressFrames(gif, true)).toHaveLength(60);
+});

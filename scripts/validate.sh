@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+find dist worker -type f \( -name '*.js' -o -name '*.mjs' \) \
+  -exec sh -c 'for file do node --check "$file" || exit 1; done' sh {} +
+python3 scripts/validate-assets.py
+node --test worker/prompt-inspiration.test.mjs
+playwright test tests/import-gif.spec.mjs --workers=1

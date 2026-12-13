@@ -11,16 +11,9 @@ The app lives in `dist/`. Cloudflare serves that directory and runs the AI inspi
 
 ## Local validation
 
-Use Node.js 22 or later. Run these commands from the repository root:
+Run `npm run validate` from the repository root. The [README](README.md#validate-changes) covers one-time setup. The command checks JavaScript syntax and static assets, runs Worker tests, and exercises AI JSON import, Timeline playback, and GIF export in headless Chromium. GitHub runs the same checks on PRs and version tags.
 
-```bash
-find dist worker -type f \( -name '*.js' -o -name '*.mjs' \) \
-  -exec sh -c 'for file do node --check "$file" || exit 1; done' sh {} +
-node --test worker/prompt-inspiration.test.mjs
-git diff --check
-```
-
-Check the changed user flow in the browser or Cloudflare preview. The [release checks workflow](.github/workflows/release-checks.yml) also verifies the static asset references and Wrangler configuration.
+Check any changed behavior outside this coverage in the browser or Cloudflare preview.
 
 ## Production releases
 
