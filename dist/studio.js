@@ -620,6 +620,7 @@ function setCreationMode(mode) {
   syncEditorCanvasLabel();
   if (!scrolling) stopScrollPreview();
   if (!browsing) stopPresetPreview();
+  syncStarterPlayback();
   if (scrolling) {
     stop();
     refreshScrollPreview();
@@ -671,14 +672,18 @@ function showPreset(preset, button) {
   if (wasPlaying) playPresetPreview();
 }
 
+function presetFramesForModel(scene) {
+  return buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
+    Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
+      frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)]));
+}
+
 function renderPresetCategory() {
   const gallery = $('preset-gallery');
   gallery.replaceChildren();
   for (const scene of presetCatalog[presetCategory.value]) {
     const [title, description] = scene;
-    const preset = { title, description, frames: buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
-      Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
-        frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)])) };
+    const preset = { title, description, frames: presetFramesForModel(scene) };
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'preset-card';
@@ -1050,8 +1055,46 @@ document.querySelectorAll('[data-street-view]').forEach(button => {
   });
 });
 
+const starterScene = chooseStarterPreset(new Date().getMonth() + 1);
+const starterCanvas = $('starter-canvas');
+const starterButton = $('starter-play');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let starterWantsPlayback = !reducedMotion.matches;
+let starterFrames;
+let starterIndex = 0;
+let starterTimer = 0;
+$('starter-title').textContent = starterScene[0];
+
+function paintStarter() {
+  paintPlaybackPreview(starterCanvas, starterFrames[starterIndex]);
+}
+
+function syncStarterPlayback() {
+  clearInterval(starterTimer);
+  starterButton.textContent = starterWantsPlayback ? 'Pause example' : 'Play example';
+  if (!starterWantsPlayback || creationMode !== 'prompt' || document.hidden) return;
+  starterTimer = setInterval(() => {
+    starterIndex = (starterIndex + 1) % starterFrames.length;
+    paintStarter();
+  }, 1000 / presetFps);
+}
+
+starterButton.addEventListener('click', () => {
+  starterWantsPlayback = !starterWantsPlayback;
+  syncStarterPlayback();
+});
+document.addEventListener('visibilitychange', syncStarterPlayback);
+reducedMotion.addEventListener('change', event => {
+  starterWantsPlayback = !event.matches;
+  syncStarterPlayback();
+});
+
 function applyModelLayout(project) {
   $('net-model').value = modelId;
+  starterCanvas.width = WIDTH * 10;
+  starterCanvas.height = HEIGHT * 10;
+  starterFrames = presetFramesForModel(starterScene);
+  paintStarter();
   $('editor-size').textContent = gridLabel() + ' pixels';
   $('intro-model').textContent = 'Create ' + gridLabel() + ' animated GIFs for your Govee ' + modelId + ' Net Lights.';
   $('profile-note').textContent = model.calibrated
@@ -1115,3 +1158,4 @@ usePromptIdea.addEventListener('click', () => save());
 const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
 applyModelLayout(initialProject);
 refresh();
+syncStarterPlayback();

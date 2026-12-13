@@ -385,3 +385,26 @@ function buildPresetFrames(scene) {
     return pixels;
   });
 }
+
+// Use local calendar months. The holiday windows cover dates that shift each year.
+const presetMonths = {
+  Winter: [12, 1, 2],
+  Halloween: [10],
+  Diwali: [10, 11],
+  Hanukkah: [11, 12],
+  Christmas: [12],
+  'Lunar New Year': [1, 2],
+  'Spring & Gardens': [3, 4, 5],
+  'Ocean & Summer': [6, 7, 8, 9]
+};
+
+function chooseStarterPreset(month, random = Math.random) {
+  const seasonal = [];
+  const other = [];
+  for (const [category, scenes] of Object.entries(presetCatalog)) {
+    const pool = presetMonths[category]?.includes(month) ? seasonal : other;
+    pool.push(...scenes);
+  }
+  const pool = seasonal.length && (!other.length || random() < .8) ? seasonal : other;
+  return pool[Math.floor(random() * pool.length)];
+}
