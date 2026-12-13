@@ -46,6 +46,7 @@ test('keeps the support link in the title bar on desktop and mobile', async ({ p
   const header = page.getByRole('banner');
   const support = header.getByRole('link', { name: label });
   const brand = header.locator('.brand');
+  const model = header.getByLabel('Net light model');
   const exportButton = header.getByRole('button', { name: 'Export GIF' });
   await expect(page.getByRole('link', { name: label })).toHaveCount(1);
 
@@ -53,12 +54,11 @@ test('keeps the support link in the title bar on desktop and mobile', async ({ p
     await page.setViewportSize({ width, height: 720 });
     await expect(brand).toBeInViewport({ ratio: 1 });
     await expect(support).toBeInViewport({ ratio: 1 });
+    await expect(model).toBeInViewport({ ratio: 1 });
     await expect(exportButton).toBeInViewport({ ratio: 1 });
   }
 
   await page.setViewportSize({ width: 1280, height: 720 });
-  const model = header.getByText('GOVEE H6811', { exact: true });
-  await expect(model).toBeVisible();
   expect((await support.boundingBox()).x).toBeGreaterThan((await brand.boundingBox()).x);
   expect((await support.boundingBox()).x).toBeLessThan((await model.boundingBox()).x);
 

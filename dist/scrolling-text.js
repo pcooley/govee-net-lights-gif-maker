@@ -126,17 +126,17 @@ function buildScrollMessage(value) {
   return { width: width - 1, pixels };
 }
 
-function scrollFrameCount(message, rate) {
-  return 40 + message.width - 1 + rate;
+function scrollFrameCount(message, rate, width = 40) {
+  return width + message.width - 1 + rate;
 }
 
-function buildScrollFrame(message, textColor, effect, intensity, rate, index) {
-  const frame = Array(480).fill(0);
+function buildScrollFrame(message, textColor, effect, intensity, rate, index, width = 40) {
+  const frame = Array(width * 12).fill(0);
   const [type, colors] = effect.slice(1);
-  const cycleCount = Math.max(1, Math.round(scrollFrameCount(message, rate) / rate / 3));
-  const phase = index * cycleCount / scrollFrameCount(message, rate) % 1;
+  const cycleCount = Math.max(1, Math.round(scrollFrameCount(message, rate, width) / rate / 3));
+  const phase = index * cycleCount / scrollFrameCount(message, rate, width) % 1;
   const put = (x, y, color) => {
-    if (x >= 0 && x < 40 && y >= 0 && y < 12) frame[y * 40 + x] = color;
+    if (x >= 0 && x < width && y >= 0 && y < 12) frame[y * width + x] = color;
   };
 
   const count = [0, 5, 9, 14, 21][intensity];
@@ -145,21 +145,21 @@ function buildScrollFrame(message, textColor, effect, intensity, rate, index) {
     const wave = Math.sin((phase + i / 14) * 2 * Math.PI);
     const brightness = Math.round((0.18 + intensity * 0.11 + wave * 0.1) * 16) / 16;
     const ink = dim(color, brightness);
-    let x = (i * 17) % 40;
+    let x = (i * 17) % width;
     let y = (i * 7 + Math.floor(i / 3)) % 12;
 
     if (type === 'fall' || type === 'confetti') {
-      x = (x + Math.floor(phase * 40)) % 40;
+      x = (x + Math.floor(phase * width)) % width;
       y = (y + Math.floor(phase * 12)) % 12;
     } else if (type === 'rise') {
       y = (y + 12 - Math.floor(phase * 12)) % 12;
     } else if (type === 'lanterns') {
-      x = (x + Math.floor(phase * 40)) % 40;
+      x = (x + Math.floor(phase * width)) % width;
       y = i % 2 ? 10 : 1;
       put(x - 1, y, ink);
       put(x, y + 1, dim(ink, 0.6));
     } else if (type === 'ribbon' || type === 'border') {
-      x = Math.floor(40 * i / count);
+      x = Math.floor(width * i / count);
       y = (i % 2 ? 10 : 1) + (type === 'ribbon' ? Math.round(wave) : 0);
       if (type === 'border') put(x + 1, y, dim(ink, 0.7));
     } else if (wave < -0.2) {
@@ -168,11 +168,11 @@ function buildScrollFrame(message, textColor, effect, intensity, rate, index) {
     put(x, y, ink);
   }
 
-  if (index >= 40 + message.width - 1) return frame;
-  const origin = 39 - index;
+  if (index >= width + message.width - 1) return frame;
+  const origin = width - 1 - index;
   for (const [x, y] of message.pixels) {
     const column = origin + x;
-    if (column < -1 || column > 40) continue;
+    if (column < -1 || column > width) continue;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) put(column + dx, y + dy, 0);
     }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101116">
-<meta name="description" content="Create custom 40 × 12 animated GIFs for Govee H6811 Net Lights and import them into Govee Home’s DIY mode.">
+<meta name="description" content="Create custom animated GIFs for Govee H6810 and H6811 Net Lights and import them into Govee Home’s DIY mode.">
 <title>GIF Maker for Govee Net Lights</title>
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
@@ -20,13 +20,16 @@
   <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Netlight<span class="brand-light">Studio</span></div>
   <div class="header-actions">
     <a id="project-support" href="https://buymeacoffee.com/pcooley" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
-    <span class="model">GOVEE H6811</span>
+    <select id="net-model" aria-label="Net light model">
+      <option value="H6811">H6811 · 40 × 12</option>
+      <option value="H6810">H6810 · 20 × 12</option>
+    </select>
     <button class="primary" id="export" type="button">Export GIF</button>
   </div>
 </header>
 <main>
   <section class="intro" aria-labelledby="title">
-    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p>Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p></div>
+    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="intro-model">Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p></div>
   </section>
   <div class="creation-modes actions" role="group" aria-label="How to create">
     <button class="button" id="prompt-mode" type="button" aria-pressed="true" aria-controls="prompt-workflow">Create from prompt</button>
@@ -92,7 +95,7 @@
   <div class="workspace" id="editor-workspace" data-mode="prompt">
     <section class="card editor" aria-labelledby="canvas-title">
       <div class="card-heading">
-        <div><h2 id="canvas-title">Canvas</h2><span class="metadata">40 × 12 pixels</span></div>
+        <div><h2 id="canvas-title">Canvas</h2><span class="metadata" id="editor-size">40 × 12 pixels</span></div>
         <div class="actions" data-drawing hidden><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="clear" class="button compact" type="button">Clear</button></div>
       </div>
       <div class="stage">

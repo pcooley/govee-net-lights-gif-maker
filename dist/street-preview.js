@@ -3,13 +3,12 @@
 const streetViewWidth = 800;
 const streetViewHeight = 430;
 const streetGarage = { x: 421, y: 221, width: 256, height: 112 };
-const streetNet = {
-  width: streetGarage.width * 9.4 / 16,
-  y: streetGarage.y - 4
-};
-streetNet.x = streetGarage.x + (streetGarage.width - streetNet.width) / 2;
+function streetNetBounds() {
+  const width = streetGarage.width * model.feet / 16;
+  return { width, x: streetGarage.x + (streetGarage.width - width) / 2, y: streetGarage.y - 4 };
+}
 
-function drawStreetScene(ctx) {
+function drawStreetScene(ctx, streetNet) {
   function shape(points, fill, stroke) {
     ctx.beginPath();
     for (const [index, [x, y]] of points.entries()) {
@@ -90,10 +89,10 @@ function drawStreetScene(ctx) {
     shape([[x, panelY], [x + width, panelY]], null, '#303c46');
   }
 
-  // Hang the modeled 9.4 ft net from the trim of the modeled 16 ft garage door.
-  const netHeight = streetNet.width * 12 / 40;
-  for (let i = 0; i <= 40; i += 2) {
-    const column = streetNet.x + streetNet.width * i / 40;
+  // Hang the selected net from the trim of the modeled 16 ft garage door.
+  const netHeight = streetNet.width * HEIGHT / WIDTH;
+  for (let i = 0; i <= WIDTH; i += 2) {
+    const column = streetNet.x + streetNet.width * i / WIDTH;
     shape([[column, streetNet.y], [column, streetNet.y + netHeight]], null, '#2c3741');
   }
   shape([[streetNet.x, streetNet.y], [streetNet.x + streetNet.width, streetNet.y]], null, '#46535f');
@@ -104,7 +103,8 @@ function paintStreetPreview(target, frame) {
   ctx.save();
   const scale = target.width / streetViewWidth;
   ctx.scale(scale, scale);
-  drawStreetScene(ctx);
+  const streetNet = streetNetBounds();
+  drawStreetScene(ctx, streetNet);
   paintLedDots(ctx, frame, streetNet.width / WIDTH, streetNet.x, streetNet.y, false, true);
   ctx.restore();
 }

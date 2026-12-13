@@ -1,10 +1,24 @@
 'use strict';
 
-const WIDTH = 40;
 const HEIGHT = 12;
-const SIZE = WIDTH * HEIGHT;
 const LIMIT = 120;
-const STORAGE = 'netlight-studio-h6811-v1';
+const netModels = new Map([
+  ['H6811', { width: 40, feet: 9.4, calibrated: true, storage: 'netlight-studio-h6811-v1' }],
+  ['H6810', { width: 20, feet: 4.7, calibrated: false, storage: 'netlight-studio-h6810-v1' }]
+]);
+const preferenceKey = 'netlight-studio-preferred-model';
+const sessionProjects = new Map();
+const pendingResponses = new Map();
+let modelId = 'H6811';
+try {
+  const savedModel = localStorage.getItem(preferenceKey);
+  if (netModels.has(savedModel)) modelId = savedModel;
+} catch (_) {
+  // The default model also works when browser storage is blocked.
+}
+let model = netModels.get(modelId);
+let WIDTH = model.width;
+const gridLabel = () => WIDTH + ' × ' + HEIGHT;
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
 const context = canvas.getContext('2d');
@@ -14,7 +28,7 @@ const colors = [
   ['Red', 0xff5659], ['Orange', 0xffa044], ['White', 0xfff1d2]
 ];
 const cssColor = color => '#' + color.toString(16).padStart(6, '0');
-const empty = () => new Array(SIZE).fill(0);
+const empty = () => new Array(WIDTH * HEIGHT).fill(0);
 const offset = (x, y) => y * WIDTH + x;
 const inside = (x, y) => x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT;
 const noise = (x, y, seed) => {
@@ -119,10 +133,11 @@ function motion(base, effect) {
 }
 
 function restore() {
+  if (sessionProjects.has(modelId)) return sessionProjects.get(modelId);
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE));
+    const saved = JSON.parse(localStorage.getItem(model.storage));
     const valid = saved && Array.isArray(saved.frames) && saved.frames.length > 0 && saved.frames.length <= LIMIT &&
-      saved.frames.every(frame => Array.isArray(frame) && frame.length === SIZE &&
+      saved.frames.every(frame => Array.isArray(frame) && frame.length === WIDTH * HEIGHT &&
         frame.every(pixel => Number.isInteger(pixel) && pixel >= 0 && pixel <= 0xffffff));
     if (valid) return saved;
   } catch (_) {
@@ -131,14 +146,22 @@ function restore() {
   return { frames: [generate('aurora', 1)], frameNames: ['Northern lights'], selected: 0, fps: 6 };
 }
 
-const project = restore();
-let frames = project.frames;
-let frameNames = frames.map((_, index) => {
-  const name = Array.isArray(project.frameNames) && project.frameNames[index];
-  return typeof name === 'string' ? name : '';
-});
-let selected = Number.isInteger(project.selected) && frames[project.selected] ? project.selected : 0;
-let fps = [2, 4, 6, 8, 10, 12, 15, 20].includes(project.fps) ? project.fps : 6;
+let frames;
+let frameNames;
+let selected;
+let fps;
+const draftFields = ['art-prompt', 'scroll-message', 'scroll-color', 'scroll-speed', 'scroll-intensity', 'scroll-category', 'scroll-effect'];
+
+function loadProject() {
+  const project = restore();
+  frames = project.frames;
+  frameNames = frames.map((_, index) => typeof project.frameNames?.[index] === 'string' ? project.frameNames[index] : '');
+  selected = Number.isInteger(project.selected) && frames[project.selected] ? project.selected : 0;
+  fps = [2, 4, 6, 8, 10, 12, 15, 20].includes(project.fps) ? project.fps : 6;
+  return project;
+}
+
+const initialProject = loadProject();
 let netPreview = false;
 let creationMode = 'prompt';
 let tool = 'draw';
@@ -153,8 +176,11 @@ const current = () => frames[selected];
 const announce = message => { $('status').textContent = message; };
 
 function save(message) {
+  const draft = Object.fromEntries(draftFields.map(id => [id, $(id).value]));
+  const project = { frames, frameNames, selected, fps, draft };
+  sessionProjects.set(modelId, project);
   try {
-    localStorage.setItem(STORAGE, JSON.stringify({ frames, frameNames, selected, fps }));
+    localStorage.setItem(model.storage, JSON.stringify(project));
     announce(message || 'Edits are saved in this browser.');
   } catch (_) {
     announce((message ? message + ' ' : '') + 'Browser storage is unavailable.');
@@ -188,6 +214,7 @@ function calibrateVideoColor(color) {
 }
 
 function ledPreviewColor(color) {
+  if (!model.calibrated) return [color >> 16, (color >> 8) & 255, color & 255];
   const calibrated = calibrateVideoColor(color);
   // Forward fit of the camera-relative color measured in the H6811 recording.
   const red = ((calibrated >> 16) / 255) ** 1.015468;
@@ -544,7 +571,7 @@ generatePromptIdea.addEventListener('click', async () => {
     const response = await fetch('/api/prompt-inspiration', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seed: seed.prompt, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
+      body: JSON.stringify({ seed: seed.prompt, model: modelId, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
       signal: request.signal
     });
     if (!response.ok) throw new Error('Inspiration unavailable');
@@ -569,8 +596,8 @@ function syncEditorCanvasLabel() {
   const editable = creationMode === 'draw' && !street;
   canvas.tabIndex = editable ? 0 : -1;
   canvas.setAttribute('aria-label', street ? 'Street view of the animation on a garage-mounted net.'
-    : editable ? '40 by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool.'
-      : '40 by 12 animation preview.');
+    : editable ? WIDTH + ' by 12 pixel editor. Use arrow keys to move and Space to apply the selected tool.'
+      : WIDTH + ' by 12 animation preview.');
 }
 
 function setCreationMode(mode) {
@@ -649,7 +676,9 @@ function renderPresetCategory() {
   gallery.replaceChildren();
   for (const scene of presetCatalog[presetCategory.value]) {
     const [title, description] = scene;
-    const preset = { title, description, frames: buildPresetFrames(scene) };
+    const preset = { title, description, frames: buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
+      Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
+        frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)])) };
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'preset-card';
@@ -715,6 +744,7 @@ async function copyChatPrompt(frameCount) {
     return;
   }
 
+  const sourceModel = modelId;
   const built = $('built-prompt');
   built.value = chatArtPrompt(description, frameCount, fps);
   $('run-prompt-step').hidden = false;
@@ -722,9 +752,11 @@ async function copyChatPrompt(frameCount) {
 
   try {
     await navigator.clipboard.writeText(built.value);
+    if (sourceModel !== modelId) return;
     built.hidden = true;
     promptFeedback('copy-feedback', 'Prompt copied. Run it in your AI chat, then paste the response below.');
   } catch (_) {
+    if (sourceModel !== modelId) return;
     built.hidden = false;
     built.focus();
     built.select();
@@ -760,7 +792,7 @@ $('check-art').addEventListener('click', () => {
     checkedFrames = loadPromptArt(artData.value);
     const count = checkedFrames.length;
     const kind = count === 1 ? 'frame' : 'frames';
-    promptFeedback('import-feedback', count + ' valid 40 × 12 ' + kind + ' ready to import.');
+    promptFeedback('import-feedback', count + ' valid ' + gridLabel() + ' ' + kind + ' ready to import.');
     $('import-actions').hidden = false;
     $('edit-imported').hidden = true;
     $('apply-prompt-step').hidden = false;
@@ -882,7 +914,7 @@ function gifFilename(name = startingCanvasName()) {
 }
 
 function downloadAnimation(animation, frameRate, filename) {
-  const outputFrames = animation.map(frame => frame.map(calibrateVideoColor));
+  const outputFrames = model.calibrated ? animation.map(frame => frame.map(calibrateVideoColor)) : animation;
   const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, frameRate);
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
   const link = document.createElement('a');
@@ -892,7 +924,8 @@ function downloadAnimation(animation, frameRate, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  announce('Exported a 40 × 12 GIF with H6811 Video Calibrated colors (' + (bytes.length / 1024).toFixed(1) + ' KB).');
+  const profile = model.calibrated ? 'H6811 Video Calibrated' : 'standard RGB';
+  announce('Exported a ' + gridLabel() + ' GIF with ' + profile + ' colors (' + (bytes.length / 1024).toFixed(1) + ' KB).');
 }
 
 $('export').addEventListener('click', () => downloadAnimation(frames, fps, gifFilename()));
@@ -916,7 +949,7 @@ function paintScrollPreview() {
     return;
   }
   const { message, color, effect, intensity, rate } = scrollSettings;
-  paintPlaybackPreview($('scroll-canvas'), buildScrollFrame(message, color, effect, intensity, rate, scrollIndex));
+  paintPlaybackPreview($('scroll-canvas'), buildScrollFrame(message, color, effect, intensity, rate, scrollIndex, WIDTH));
 }
 
 function refreshScrollPreview(restart = false) {
@@ -931,14 +964,14 @@ function refreshScrollPreview(restart = false) {
     if (!color) throw new Error('Choose a lit text color. Black turns the LEDs off.');
     const message = buildScrollMessage(scrollInput.value);
     const rate = Number($('scroll-speed').value);
-    const total = scrollFrameCount(message, rate);
+    const total = scrollFrameCount(message, rate, WIDTH);
     const initial = !scrollSettings;
     scrollSettings = {
       message, color, rate, total,
       effect: scrollEffects[scrollCategory.value][Number(scrollEffect.value)],
       intensity: Number($('scroll-intensity').value)
     };
-    const showStart = scrollPreviewEnabled ? 0 : 39 - Math.floor((40 - Math.min(40, message.width)) / 2);
+    const showStart = scrollPreviewEnabled ? 0 : WIDTH - 1 - Math.floor((WIDTH - Math.min(WIDTH, message.width)) / 2);
     scrollIndex = restart || initial || scrollIndex >= total ? showStart : scrollIndex;
     scrollInput.removeAttribute('aria-invalid');
     promptFeedback('scroll-feedback', '');
@@ -1001,7 +1034,7 @@ $('scroll-restart').addEventListener('click', () => refreshScrollPreview(true));
 $('scroll-download').addEventListener('click', () => {
   if (!scrollSettings) return;
   const { message, color, effect, intensity, rate, total } = scrollSettings;
-  const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index));
+  const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index, WIDTH));
   const name = scrollInput.value.normalize('NFD').replace(/\p{Mark}/gu, '').toLowerCase().match(/[a-z0-9]+/g);
   downloadAnimation(animation, rate, gifFilename(name?.join('-').slice(0, 44) || 'scrolling-text'));
 });
@@ -1017,4 +1050,68 @@ document.querySelectorAll('[data-street-view]').forEach(button => {
   });
 });
 
+function applyModelLayout(project) {
+  $('net-model').value = modelId;
+  $('editor-size').textContent = gridLabel() + ' pixels';
+  $('intro-model').textContent = 'Create ' + gridLabel() + ' animated GIFs for your Govee ' + modelId + ' Net Lights.';
+  $('profile-note').textContent = model.calibrated
+    ? 'Preview the H6811’s LED dots, glow, and estimated playback colors.'
+    : 'Preview the H6810’s LED dots and glow in standard RGB.';
+  const scrollCanvas = $('scroll-canvas');
+  scrollCanvas.setAttribute('aria-label', WIDTH + ' by 12 LED preview of the scrolling message');
+  for (const [target, scale] of [[canvas, 20], [$('preset-preview'), 10], [scrollCanvas, 20]]) {
+    target.width = WIDTH * scale;
+    target.height = target.classList.contains('street-view')
+      ? Math.round(target.width * streetViewHeight / streetViewWidth) : HEIGHT * scale;
+  }
+
+  for (const id of draftFields) {
+    if (id === 'scroll-effect') loadScrollVariations();
+    const field = $(id);
+    field.value = project.draft?.[id] ?? defaultDraft.get(id);
+    if (field instanceof HTMLSelectElement && field.selectedIndex < 0) field.selectedIndex = 0;
+  }
+  syncPromptIdeaAction();
+  syncEditorCanvasLabel();
+}
+
+$('net-model').addEventListener('change', event => {
+  const next = event.target.value;
+  if (!netModels.has(next) || next === modelId) return;
+  stop();
+  stopScrollPreview();
+  stopPresetPreview();
+  inspirationRequest?.abort();
+  save();
+  pendingResponses.set(modelId, artData.value);
+  modelId = next;
+  model = netModels.get(next);
+  WIDTH = model.width;
+  history.length = 0;
+  keyboard = pointer = null;
+  scrollSettings = selectedPreset = null;
+  $('frames').replaceChildren();
+  $('built-prompt').hidden = true;
+  $('built-prompt').value = '';
+  artData.value = pendingResponses.get(modelId) ?? '';
+  $('import-prompt-step').hidden = !artData.value;
+  $('run-prompt-step').hidden = true;
+  resetCheckedArt();
+  promptFeedback('copy-feedback', '');
+  promptFeedback('prompt-idea-feedback', '');
+  applyModelLayout(loadProject());
+  setCreationMode(creationMode);
+  refresh();
+  try {
+    localStorage.setItem(preferenceKey, modelId);
+    announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
+  } catch (_) {
+    announce('Switched to ' + modelId + '. Browser storage is unavailable.');
+  }
+});
+
+for (const id of draftFields) $(id).addEventListener(id === 'scroll-category' ? 'change' : 'input', () => save());
+usePromptIdea.addEventListener('click', () => save());
+const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
+applyModelLayout(initialProject);
 refresh();

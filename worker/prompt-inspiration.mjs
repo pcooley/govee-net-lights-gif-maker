@@ -79,11 +79,15 @@ export default {
 
     let input;
     let context;
+    let width;
     try {
       input = await readInput(request);
       if (!seedCategories.has(input?.seed) || typeof input.timeZone !== 'string' || !input.timeZone) {
         return json({ error: 'A built-in example and a time zone are required.' }, 400);
       }
+      const modelId = input.model ?? 'H6811';
+      if (modelId !== 'H6810' && modelId !== 'H6811') return json({ error: 'Choose a supported net light model.' }, 400);
+      width = modelId === 'H6810' ? 20 : 40;
       context = localContext(input.timeZone);
     } catch (_) {
       return json({ error: 'Invalid inspiration request.' }, 400);
@@ -106,7 +110,7 @@ export default {
         messages: [
           {
             role: 'system',
-            content: 'Write one original animation idea for a 40 × 12 outdoor LED net. Make it cheerful, warm, family-friendly, and inspired by 8-bit pixel art. Use simple silhouettes, a few bold colors, and one easy-to-read action that loops smoothly. The idea should make sense at a glance from across the street. Treat the seed as inspiration and change the subject or action. Use the supplied date, season, and time for mood, without assuming a movable holiday falls on the given day. Avoid text inside the scene, strobe effects, brands, and existing game characters. Return only the prompt as one plain-text sentence, at most 220 characters.'
+            content: 'Write one original animation idea for a ' + width + ' × 12 outdoor LED net. Make it cheerful, warm, family-friendly, and inspired by 8-bit pixel art. Use simple silhouettes, a few bold colors, and one easy-to-read action that loops smoothly. The idea should make sense at a glance from across the street. Treat the seed as inspiration and change the subject or action. Use the supplied date, season, and time for mood, without assuming a movable holiday falls on the given day. Avoid text inside the scene, strobe effects, brands, and existing game characters. Return only the prompt as one plain-text sentence, at most 220 characters.'
           },
           {
             role: 'user',
