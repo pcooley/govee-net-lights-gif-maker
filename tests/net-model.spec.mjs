@@ -52,6 +52,7 @@ test('defaults to H6811 and keeps each model’s timeline and draft across visit
   await response.fill(animation(20));
   await page.getByRole('button', { name: 'Check response' }).click();
   await expect(page.locator('#import-feedback')).toContainText('20 × 12');
+  await expect(page.getByLabel('Instructions to send to your AI')).toHaveValue(/20 × 12 grid for the Govee H6810/);
   await response.fill(animation(19));
 
   await selector.selectOption('H6811');

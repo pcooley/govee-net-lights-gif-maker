@@ -57,23 +57,36 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6) {
   ];
 
   return [
+    'Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after the block. Inside, use double-quoted JSON strings and include every required entry.',
     ...directions,
     'Think of the ' + gridLabel() + ' grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
     'Make the scene feel warm and playful. Give people one easy-to-spot reason to smile, such as an expressive pose, a cozy glow, or a small visual surprise that fits the scene.',
     'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
-    'Return only one complete JSON object that matches this JSON Schema. No Markdown fences, explanations, comments, or omitted entries.',
+    'The JSON object must match this schema. Do not include comments, trailing commas, or placeholders.',
     JSON.stringify(promptArtSchema(frameCount), null, 2),
-    'Before replying, parse the final JSON and validate it against the schema if you can run a validator. Otherwise check every required field and count manually. Fix any failures and recheck before returning.',
+    'Before sending, parse the exact contents of the code block and check it against the schema if you can run a validator. Otherwise check each required field and count manually. Fix any failures and recheck the final block.',
     animated
-      ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ ' + WIDTH + '. Fill in every frame explicitly, even when a pose repeats.'
+      ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ ' + WIDTH + '. Fill in every frame explicitly, even when a pose repeats. For a long animation, move shared pixels into the background and use fewer runs rather than omitting frames.'
       : 'Count all 12 rows and verify that each contains exactly ' + WIDTH + ' pixels.',
     'Check that every pixel letter exists in the palette and that pixel strings contain no whitespace. Resolve any placeholders and confirm the JSON closes with all brackets and braces balanced.',
     (animated ? 'Scene and motion: ' : 'Scene description: ') + JSON.stringify(description)
   ].join('\n');
 }
 
+function findFencedJson(input) {
+  const fences = [...input.matchAll(/^ {0,3}```[^\r\n]*$/gm)];
+  if (fences.length !== 2 || !/^ {0,3}```(?:json)?[ \t]*$/i.test(fences[0][0]) ||
+      !/^ {0,3}```[ \t]*$/.test(fences[1][0])) return null;
+  const start = fences[0].index;
+  const end = fences[1].index + fences[1][0].length;
+  const payload = input.slice(start + fences[0][0].length, fences[1].index).trim();
+  return { payload, standalone: start === 0 && end === input.length };
+}
+
 function loadPromptArt(input) {
-  const cleaned = input.trim().replace(/^`{3}(?:json)?\s*/i, '').replace(/\s*`{3}$/, '');
+  const trimmed = input.trim();
+  const fenced = findFencedJson(trimmed);
+  const cleaned = fenced?.standalone ? fenced.payload : trimmed;
   const art = JSON.parse(cleaned);
   if (!art?.palette || Array.isArray(art.palette) || typeof art.palette !== 'object') {
     throw new Error('Pixel data must include a color palette.');
