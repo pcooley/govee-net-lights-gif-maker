@@ -150,3 +150,48 @@ test('checks raw or fenced eight-frame JSON and offers explicit recovery for one
   await page.getByRole('button', { name: 'Remove existing frames and import' }).click();
   await expect(page.locator('#frame-count')).toHaveText('8 frames');
 });
+
+test('diagnoses the malformed Gemini snowman frame boundary and imports the corrected animation', async ({ page }) => {
+  const snowman = {
+    palette: { A: '#FFFDF9', B: '#1E293B', C: '#FF7A1A', D: '#EF4444', E: '#38BDF8', F: '#BAE6FD', H: '#F97316' },
+    background: [],
+    frames: [14, 15, 16, 16, 14, 12, 11, 13].map((x, index) => {
+      const raisedArms = [2, 3, 6].includes(index);
+      return [
+        [x, 3, '..AAA..'], [x - 1, 4, '.AAAAA.'], [x - 1, 5, '.AB.BA.'],
+        [x - 1, 6, '.AACAA.'], [x - 2, 7, 'DDDDDDDD'], [x - 3, 8, '.AAAAAA.'],
+        ...(raisedArms
+          ? [[x - 4, 8, 'H'], [x + 3, 8, 'H'], [x - 3, 9, '.AAAAAA.']]
+          : [[x - 4, 9, 'H.AAAA.H']]),
+        [x - 3, 10, '.AAAAAA.'], [x - 2, 11, '.AAAAA.'],
+        [4, index + 1, 'F'], [10, index + 3, 'E'], [22, index, 'E'],
+        [28, (index + 5) % 12, 'F'], [34, index + 2, 'E'], [37, (index + 8) % 12, 'F']
+      ];
+    })
+  };
+  const corrected = JSON.stringify(snowman);
+  const malformed = corrected.replace(']],[[15,3,"..AAA.."]', ']],[null],[15,3,"..AAA.."]');
+  const feedback = page.locator('#import-feedback');
+  const count = page.locator('#frame-count');
+  const response = page.getByLabel('AI response JSON');
+  const instructions = page.getByLabel('Instructions to send to your AI');
+  const replace = page.getByRole('button', { name: 'Remove existing frames and import' });
+
+  await checkResponse(page, malformed);
+  await expect(feedback).toContainText('The response is not valid JSON.');
+  await expect(feedback).toContainText('Remove the stray [null] and add an opening [ before [15,3,"..AAA.."]');
+  await expect(instructions).toHaveValue(/Each frame must be an array/);
+  await expect(response).toHaveValue(malformed);
+  await expect(replace).toBeHidden();
+  await expect(count).toHaveText('1 frame');
+
+  const invalidRun = JSON.stringify({ ...snowman, frames: [snowman.frames[0], [null], ...snowman.frames.slice(2)] });
+  await checkResponse(page, invalidRun);
+  await expect(feedback).toContainText('Frame 2, run 1 must be a [x, y, "pixels"] array.');
+  await expect(count).toHaveText('1 frame');
+
+  await checkResponse(page, corrected);
+  await expect(feedback).toContainText('8 valid 40 × 12 frames');
+  await replace.click();
+  await expect(count).toHaveText('8 frames');
+});
