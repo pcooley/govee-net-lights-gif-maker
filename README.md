@@ -17,6 +17,10 @@ Use Node.js 22 or later and Python 3. Install the test tools once with `npm ci` 
 
 Run `npm run validate` from the repository root. GitHub runs the same command for pull requests and tagged releases. The import and GIF export tests use a deterministic fixture and run without a live AI service or physical lights.
 
+## Production releases
+
+See [production verification and rollback](docs/production-releases.md).
+
 ## License
 
 [MIT](LICENSE)
