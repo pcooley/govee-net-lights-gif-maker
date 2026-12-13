@@ -62,6 +62,12 @@ const aiTutorial = (() => {
     }
   }
 
+  function visibleStage() {
+    if (!Object.hasOwn(steps, stage)) return null;
+    if (!get(steps[stage].target).closest('[hidden]')) return stage;
+    return stage === 'apply' && !get('art-data').closest('[hidden]') ? 'paste' : 'copy';
+  }
+
   function render({ scroll = false, focus = false } = {}) {
     if (highlighted) {
       highlighted.classList.remove('ai-tutorial-target');
@@ -72,14 +78,15 @@ const aiTutorial = (() => {
       highlighted = null;
     }
 
-    const step = active && steps[stage];
+    const current = active && visibleStage();
+    const step = current && steps[current];
     bubble.hidden = !step;
     if (!step) return;
 
     const target = get(step.target);
     get(step.before || step.target).before(bubble);
     bubble.dataset.placement = step.placement || 'above';
-    get('ai-tutorial-step').textContent = 'AI tutorial · Step ' + (Object.keys(steps).indexOf(stage) + 1) + ' of ' + Object.keys(steps).length;
+    get('ai-tutorial-step').textContent = 'AI tutorial · Step ' + (Object.keys(steps).indexOf(current) + 1) + ' of ' + Object.keys(steps).length;
     get('ai-tutorial-title').textContent = step.title;
     get('ai-tutorial-tip').textContent = step.tip;
     next.hidden = !step.next;
@@ -100,7 +107,7 @@ const aiTutorial = (() => {
     render(options);
   }
 
-  next.addEventListener('click', () => advance(steps[stage].next, { scroll: true, focus: true }));
+  next.addEventListener('click', () => advance(steps[visibleStage()].next, { scroll: true, focus: true }));
   get('ai-tutorial-skip').addEventListener('click', () => {
     const target = highlighted;
     setStage('skipped');
