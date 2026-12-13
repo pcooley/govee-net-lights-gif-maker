@@ -32,7 +32,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   background: var(--bg);
   border-bottom: 1px solid #272831;
 }
-.header-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .brand { display: flex; align-items: center; gap: 5px; font-size: 1.13rem; font-weight: 750; letter-spacing: -.04em; white-space: nowrap; }
 .brand-light { color: var(--muted); font-weight: 500; }
 #project-support { color: var(--muted); font-size: .8125rem; padding-block: 4px; text-underline-offset: .18em; }
@@ -43,7 +42,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 .logo i { height: 7px; border-radius: 2px; background: var(--green); }
 .logo i:last-child { opacity: .4; }
 .header-actions, .actions { display: flex; align-items: center; gap: 8px; }
-.header-actions { gap: 16px; }
+.header-actions { gap: 16px; margin-inline-start: auto; }
 .model, .metadata { color: var(--muted); font: .76rem ui-monospace, SFMono-Regular, Consolas, monospace; }
 .model { border: 1px solid var(--border); padding: 7px 9px; border-radius: 6px; white-space: nowrap; }
 .primary, .button, .tool { border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--control); min-height: 38px; padding: 7px 12px; font-size: .875rem; font-weight: 620; }
