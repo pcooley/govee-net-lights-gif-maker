@@ -17,6 +17,12 @@ Use Node.js 22 or later and Python 3. Install the test tools once with `npm ci` 
 
 Run `npm run validate` from the repository root. GitHub runs the same command for pull requests and tagged releases. The import and GIF export tests use a deterministic fixture and run without a live AI service or physical lights.
 
+## Automatic code review
+
+The [Codex review workflow](.github/workflows/codex-review.yml) runs for ready, same-repository PRs into `main` when the repository owner opens, reopens, or updates them. It posts advisory feedback on the reviewed commit. Fork PRs can still get a manual review.
+
+Set the repository Actions secret `OPENAI_API_KEY` to an OpenAI API project key to enable the workflow. This uses API billing independent of Copilot and the ChatGPT subscription. Without the secret, the workflow reports a skip. After setup, open a PR or push a new commit to an open PR and look for **Automatic Codex review**. If native Codex reviews are later enabled, use one automatic review path to avoid duplicate reviews.
+
 ## Production releases
 
 See [production verification and rollback](docs/production-releases.md).
