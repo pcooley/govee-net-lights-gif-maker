@@ -104,3 +104,49 @@ test('offers copyable repair instructions and clears them when the response chan
   await page.getByRole('button', { name: 'Check response' }).click();
   await expect(page.getByRole('button', { name: 'Remove existing frames and import' })).toBeVisible();
 });
+
+test('copies the exact parser error for malformed and truncated JSON', async ({ page }) => {
+  await expect(page.locator('#built-prompt')).toHaveValue(/single fenced JSON code block/);
+  const fence = payload => ['```json', payload, '```'].join('\n');
+  for (const payload of ['{"palette": [}', '{"palette":']) {
+    const expected = await page.evaluate(json => {
+      try {
+        JSON.parse(json);
+      } catch (error) {
+        return error.message;
+      }
+    }, payload);
+    await checkResponse(page, fence(payload));
+    const instructions = await page.getByLabel('Instructions to send to your AI').inputValue();
+    expect(instructions).toContain(expected);
+    await expect(page.getByRole('button', { name: 'Check JSON block' })).toBeHidden();
+  }
+});
+
+test('checks raw or fenced eight-frame JSON and offers explicit recovery for one embedded block', async ({ page }) => {
+  const json = JSON.stringify({
+    palette: { A: '#ff496c' },
+    background: [],
+    frames: Array.from({ length: 8 }, (_, index) => [[index + 8, 4, 'AAA']])
+  });
+  const fenced = ['```json', json, '```'].join('\r\n');
+  const recovery = page.getByRole('button', { name: 'Check JSON block' });
+  for (const input of [json, fenced]) {
+    await checkResponse(page, input);
+    await expect(page.locator('#import-feedback')).toContainText('8 valid 40 × 12 frames');
+    await expect(recovery).toBeHidden();
+  }
+
+  await checkResponse(page, fenced + '\n' + fenced);
+  await expect(recovery).toBeHidden();
+  await expect(page.getByLabel('Instructions to send to your AI')).toBeVisible();
+
+  const wrapped = 'Here is the animation:\n\n' + fenced + '\n\nDone.';
+  await checkResponse(page, wrapped);
+  await recovery.click();
+  await expect(page.getByLabel('AI response JSON')).toHaveValue(wrapped.replaceAll('\r\n', '\n'));
+  await expect(page.getByLabel('Instructions to send to your AI')).toBeHidden();
+  await expect(page.locator('#import-feedback')).toContainText('8 valid 40 × 12 frames');
+  await page.getByRole('button', { name: 'Remove existing frames and import' }).click();
+  await expect(page.locator('#frame-count')).toHaveText('8 frames');
+});

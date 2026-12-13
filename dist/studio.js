@@ -938,6 +938,7 @@ $('copy-animation').addEventListener('click', () => {
 let checkedFrames = null;
 const artData = $('art-data');
 const repairPrompt = $('repair-prompt');
+const checkJsonBlock = $('check-json-block');
 
 $('copy-repair').addEventListener('click', async () => {
   const instructions = repairPrompt.value;
@@ -958,6 +959,7 @@ function resetCheckedArt() {
   promptFeedback('import-feedback', '');
   artData.removeAttribute('aria-invalid');
   $('repair-art').hidden = true;
+  checkJsonBlock.hidden = true;
   repairPrompt.value = '';
   promptFeedback('repair-feedback', '');
   promptFeedback('apply-feedback', '');
@@ -976,10 +978,16 @@ $('clear-art').addEventListener('click', () => {
   save();
 });
 
-$('check-art').addEventListener('click', () => {
+$('check-art').addEventListener('click', () => checkArtResponse(artData.value));
+checkJsonBlock.addEventListener('click', () => {
+  const block = findFencedJson(artData.value.trim());
+  if (block) checkArtResponse(block.payload);
+});
+
+function checkArtResponse(input) {
   resetCheckedArt();
   try {
-    checkedFrames = loadPromptArt(artData.value);
+    checkedFrames = loadPromptArt(input);
     const count = checkedFrames.length;
     const kind = count === 1 ? 'frame' : 'frames';
     promptFeedback('import-feedback', count + ' valid ' + gridLabel() + ' ' + kind + ' ready to import.');
@@ -989,20 +997,27 @@ $('check-art').addEventListener('click', () => {
     promptFeedback('apply-feedback', '');
     aiTutorial.advance('apply', { scroll: true });
   } catch (error) {
-    const message = error instanceof SyntaxError
-      ? 'The response is not valid JSON. Ask your AI to return the complete JSON object.'
+    const syntaxError = error instanceof SyntaxError;
+    const block = syntaxError && input === artData.value && findFencedJson(input.trim());
+    checkJsonBlock.hidden = !block || block.standalone || !block.payload;
+    const message = syntaxError
+      ? 'The response is not valid JSON. ' + (checkJsonBlock.hidden
+        ? 'Copy just the JSON block, or send the fix instructions below to your AI chat.'
+        : 'Check the single JSON block found in your paste, or send the fix instructions below.')
       : error.message;
     artData.setAttribute('aria-invalid', 'true');
     promptFeedback('import-feedback', 'Could not import this response. ' + message, true);
     repairPrompt.value = [
       'Please fix your previous JSON response for Netlight Studio. Keep the same scene and requested frame count.',
-      'Netlight Studio reported: ' + message,
+      syntaxError
+        ? 'Exact JSON parser error (positions refer to the checked payload after trimming whitespace and any outer fence): ' + error.message
+        : 'Netlight Studio validation error: ' + error.message,
       'Use the original schema and check that every pixel fits the ' + gridLabel() + ' grid for the Govee ' + modelId + '.',
-      'Return the complete corrected JSON object only, without code fences or explanation.'
+      'Parse the exact corrected payload and check its structure, frame count, and pixel bounds. Return the complete JSON object in a single fenced JSON code block with no text outside it.'
     ].join('\n');
     $('repair-art').hidden = false;
   }
-});
+}
 
 function importCheckedArt(replace) {
   if (!checkedFrames) return;
