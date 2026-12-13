@@ -263,3 +263,32 @@ footer strong { color: var(--text); font-weight: 600; }
 .ai-tutorial-target { outline: 2px solid var(--green); outline-offset: 3px; }
 .ai-tutorial-target:focus-visible { outline: 3px solid white; }
 #restart-ai-tutorial { color: var(--green); }
+
+.export-actions { display: inline-flex; align-items: stretch; }
+.export-actions > .primary { border-start-end-radius: 0; border-end-end-radius: 0; }
+.export-options { position: relative; display: flex; }
+.export-options > summary {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 100%;
+  list-style: none;
+  cursor: pointer;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.export-options > summary::-webkit-details-marker { display: none; }
+.export-options-panel {
+  position: absolute;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  z-index: 1;
+  width: max-content;
+  max-width: min(15rem, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 6px 18px #0009;
+}
+.export-options-panel button { width: 100%; text-align: start; }

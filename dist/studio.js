@@ -768,7 +768,8 @@ function setCreationMode(mode) {
   const workspace = document.querySelector('.workspace');
   workspace.dataset.mode = mode;
   workspace.hidden = browsing || scrolling;
-  $('export').hidden = browsing || scrolling;
+  $('export-actions').hidden = browsing || scrolling;
+  $('export-options').open = false;
   $('preset-library').hidden = !browsing;
   $('scroll-text').hidden = !scrolling;
   $('prompt-workflow').hidden = mode !== 'prompt';
@@ -1164,6 +1165,12 @@ function gifFilename(name = startingCanvasName()) {
 function downloadAnimation(animation, frameRate, filename) {
   const outputFrames = model.calibrated ? animation.map(frame => frame.map(calibrateVideoColor)) : animation;
   const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, frameRate);
+  downloadGifBytes(bytes, filename);
+  const profile = model.calibrated ? 'H6811 Video Calibrated' : 'standard RGB';
+  save('Exported a ' + gridLabel() + ' GIF with ' + profile + ' colors (' + (bytes.length / 1024).toFixed(1) + ' KB).', filename);
+}
+
+function downloadGifBytes(bytes, filename) {
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
   const link = document.createElement('a');
   link.href = url;
@@ -1172,9 +1179,75 @@ function downloadAnimation(animation, frameRate, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
-  const profile = model.calibrated ? 'H6811 Video Calibrated' : 'standard RGB';
-  save('Exported a ' + gridLabel() + ' GIF with ' + profile + ' colors (' + (bytes.length / 1024).toFixed(1) + ' KB).', filename);
 }
+
+function encodeSocialGif() {
+  const size = 1080;
+  const margin = 32;
+  const background = 0x080910;
+  const preview = document.createElement('canvas');
+  preview.width = preview.height = size;
+  const ctx = preview.getContext('2d', { willReadFrequently: true });
+  const scale = (size - 2 * margin) / Math.max(WIDTH, HEIGHT);
+  const left = (size - WIDTH * scale) / 2;
+  const top = (size - HEIGHT * scale) / 2;
+
+  // Use extra stops in the shadows to keep the shape of the LED glow.
+  const levels = [0, 16, 38, 76, 145, 205, 255];
+  // Red and green keep seven levels. Blue uses five so the palette fits in a GIF.
+  const blueLevels = [0, 23, 65, 150, 255];
+  const palette = [background, 0x20212a];
+  for (const r of levels) {
+    for (const g of levels) {
+      for (const b of blueLevels) palette.push((r << 16) | (g << 8) | b);
+    }
+  }
+  const nearest = levels => Uint8Array.from({ length: 256 }, (_, value) =>
+    levels.reduce((best, level, index) =>
+      Math.abs(value - level) < Math.abs(value - levels[best]) ? index : best, 0));
+  const redGreen = nearest(levels);
+  const blue = nearest(blueLevels);
+  const pixels = new Uint8Array(size * size);
+
+  return encodeIndexedGif(frames.length, size, size, fps, palette, index => {
+    ctx.fillStyle = '#080910';
+    ctx.fillRect(0, 0, size, size);
+    paintLedDots(ctx, frames[index], scale, left, top);
+    const rgba = ctx.getImageData(0, 0, size, size).data;
+    for (let pixel = 0, channel = 0; pixel < pixels.length; pixel++, channel += 4) {
+      const r = rgba[channel];
+      const g = rgba[channel + 1];
+      const b = rgba[channel + 2];
+      const color = (r << 16) | (g << 8) | b;
+      if (color === background) pixels[pixel] = 0;
+      else if (color === 0x20212a) pixels[pixel] = 1;
+      else pixels[pixel] = 2 + (redGreen[r] * levels.length + redGreen[g]) * blueLevels.length + blue[b];
+    }
+    return pixels;
+  });
+}
+
+const exportOptions = $('export-options');
+const exportOptionsToggle = exportOptions.querySelector('summary');
+document.addEventListener('click', event => {
+  if (exportOptions.open && !exportOptions.contains(event.target)) exportOptions.open = false;
+});
+exportOptions.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !exportOptions.open) return;
+  exportOptions.open = false;
+  exportOptionsToggle.focus();
+});
+
+$('social-export').addEventListener('click', () => {
+  exportOptions.open = false;
+  exportOptionsToggle.focus();
+  try {
+    downloadGifBytes(encodeSocialGif(), gifFilename().replace(/\.gif$/, '-social.gif'));
+    announce('Downloaded a 1080 × 1080 social GIF.');
+  } catch (_) {
+    announce('Could not export the social GIF. Try a shorter animation.');
+  }
+});
 
 $('export').addEventListener('click', () => {
   downloadAnimation(frames, fps, gifFilename());
