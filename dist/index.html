@@ -30,7 +30,15 @@
       <option value="">Recent projects</option>
       <option value="new">New project</option>
     </select>
-    <button class="primary" id="export" type="button">Export GIF</button>
+    <div class="export-actions" id="export-actions">
+      <button class="primary" id="export" type="button">Export GIF</button>
+      <details class="export-options" id="export-options">
+        <summary class="button compact" aria-label="More export options" title="More export options"><span aria-hidden="true">▾</span></summary>
+        <div class="export-options-panel">
+          <button class="button compact" id="social-export" type="button">Download high-res GIF for social media</button>
+        </div>
+      </details>
+    </div>
   </div>
   <p id="project-status" role="status" hidden></p>
 </header>

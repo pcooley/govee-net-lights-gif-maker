@@ -26,6 +26,11 @@ function encodeGif(frames, width, height, fps) {
     return best;
   }
 
+  return encodeIndexedGif(frames.length, width, height, fps, palette,
+    index => Uint8Array.from(frames[index], indexFor));
+}
+
+function encodeIndexedGif(frameCount, width, height, fps, palette, frameAt) {
   const bytes = [];
   const write = (...values) => bytes.push(...values);
   const word = number => write(number & 255, (number >> 8) & 255);
@@ -34,7 +39,10 @@ function encodeGif(frames, width, height, fps) {
   word(width);
   word(height);
   write(0xf7, 0, 0);
-  for (let i = 0; i < 256; i++) write(...(rgbPalette[i] || [0, 0, 0]));
+  for (let i = 0; i < 256; i++) {
+    const color = palette[i] || 0;
+    write(color >> 16, (color >> 8) & 255, color & 255);
+  }
   write(0x21, 0xff, 11);
   ascii('NETSCAPE2.0');
   write(3, 1, 0, 0, 0);
@@ -56,9 +64,9 @@ function encodeGif(frames, width, height, fps) {
       }
     }
     code(256);
-    let prefix = indexFor(frame[0]);
+    let prefix = frame[0];
     for (let i = 1; i < frame.length; i++) {
-      const suffix = indexFor(frame[i]);
+      const suffix = frame[i];
       const key = prefix * 256 + suffix;
       const match = dictionary.get(key);
       if (match !== undefined) {
@@ -81,7 +89,7 @@ function encodeGif(frames, width, height, fps) {
     return data;
   }
 
-  frames.forEach((frame, index) => {
+  for (let index = 0; index < frameCount; index++) {
     write(0x21, 0xf9, 4, 4);
     word(Math.round((index + 1) * 100 / fps) - Math.round(index * 100 / fps));
     write(0, 0, 0x2c);
@@ -90,13 +98,13 @@ function encodeGif(frames, width, height, fps) {
     word(width);
     word(height);
     write(0, 8);
-    const data = compress(frame);
+    const data = compress(frameAt(index));
     for (let start = 0; start < data.length; start += 255) {
       const block = data.slice(start, start + 255);
       write(block.length, ...block);
     }
     write(0);
-  });
+  }
   write(0x3b);
   return new Uint8Array(bytes);
 }
