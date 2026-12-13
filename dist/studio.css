@@ -32,8 +32,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   background: var(--bg);
   border-bottom: 1px solid #272831;
 }
+.header-brand { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .brand { display: flex; align-items: center; gap: 5px; font-size: 1.13rem; font-weight: 750; letter-spacing: -.04em; white-space: nowrap; }
 .brand-light { color: var(--muted); font-weight: 500; }
+#project-support { color: var(--muted); font-size: .8125rem; padding-block: 4px; text-underline-offset: .18em; }
+#project-support:hover, #project-support:focus-visible { color: var(--text); }
+#project-support:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; }
+#project-support:not([href]), #project-support[href=""] { display: none; }
 .logo { display: grid; grid-template-columns: repeat(2, 7px); gap: 3px; padding: 7px; margin-right: 6px; border-radius: 8px; background: #2b3a26; }
 .logo i { height: 7px; border-radius: 2px; background: var(--green); }
 .logo i:last-child { opacity: .4; }
@@ -127,8 +132,6 @@ select { appearance: none; border: 1px solid var(--border); color: var(--text); 
 #delete-all { color: #ffaaa9; margin-inline-start: auto; }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; color: var(--muted); margin-top: 17px; font-size: .875rem; }
 footer strong { color: var(--text); font-weight: 600; }
-#project-support { display: inline-flex; align-items: center; text-decoration: none; }
-#project-support:not([href]), #project-support[href=""] { display: none; }
 @media (min-width: 851px) {
   .workspace { grid-template-areas: "editor sidebar" "timeline sidebar"; grid-template-rows: auto 1fr; }
   .editor { grid-area: editor; }
