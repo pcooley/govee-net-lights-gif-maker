@@ -58,19 +58,25 @@ jobs:
 
       - name: Verify the tagged release is live
         shell: bash
+        env:
+          SITE_URL: https://govee-net-lights-gif-maker.pcooley.workers.dev/
+          DEPLOYMENTS_URL: https://dash.cloudflare.com/07e14ac1c8cd6d1c25712be5c4eb3d98/workers/services/view/govee-net-lights-gif-maker/production/deployments
         run: |
           set -euo pipefail
-          site=https://govee-net-lights-gif-maker.pcooley.workers.dev
-          for attempt in {1..12}; do
-            if curl --fail --silent --show-error --max-time 10 \
-              "$site/release.json?run=$GITHUB_RUN_ID&attempt=$attempt" -o "$RUNNER_TEMP/release.json" \
-              && cmp -s dist/release.json "$RUNNER_TEMP/release.json" \
-              && curl --fail --silent --show-error --max-time 10 "$site/" -o "$RUNNER_TEMP/release-home.html" \
-              && grep -Fq 'GIF Maker for Govee Net Lights' "$RUNNER_TEMP/release-home.html"; then
-              printf 'Verified %s at %s\n' "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf '### Production deployment\n\n'
+            printf -- '- Tag: `%s`\n- Commit: `%s`\n' "$GITHUB_REF_NAME" "$(git rev-parse HEAD)"
+            printf -- '- [Production site](%s)\n- [Cloudflare deployments](%s)\n' "$SITE_URL" "$DEPLOYMENTS_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for attempt in {1..6}; do
+            if node scripts/verify-production.mjs "$SITE_URL"; then
+              printf '\nVerified the release marker, homepage, and editor assets.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
-            sleep 5
+            [[ "$attempt" == 6 ]] || sleep 5
           done
-          echo 'Production did not serve the tagged release and expected homepage.'
+
+          printf '\nVerification failed. See the job log for the failing check and the Cloudflare deployments link above.\n' >> "$GITHUB_STEP_SUMMARY"
+          echo '::error::Production failed release verification. See the workflow summary for the Cloudflare deployments link.'
           exit 1
