@@ -759,6 +759,7 @@ function setCreationMode(mode) {
   $('preset-library').hidden = !browsing;
   $('scroll-text').hidden = !scrolling;
   $('prompt-workflow').hidden = mode !== 'prompt';
+  aiTutorial.setActive(mode === 'prompt');
   document.querySelectorAll('[data-drawing]').forEach(control => { control.hidden = !drawing; });
   $('prompt-mode').setAttribute('aria-pressed', String(mode === 'prompt'));
   $('draw-mode').setAttribute('aria-pressed', String(drawing));
@@ -925,6 +926,7 @@ async function copyChatPrompt(frameCount) {
     built.select();
     promptFeedback('copy-feedback', 'Copy the selected prompt, then run it in your AI chat.');
   }
+  aiTutorial.advance('chat', { scroll: built.hidden });
 }
 
 $('copy-art').addEventListener('click', () => copyChatPrompt(1));
@@ -963,12 +965,14 @@ function resetCheckedArt() {
 
 artData.addEventListener('input', () => {
   resetCheckedArt();
+  aiTutorial.responseChanged();
   save();
 });
 $('clear-art').addEventListener('click', () => {
   artData.value = '';
   resetCheckedArt();
   artData.focus();
+  aiTutorial.responseChanged();
   save();
 });
 
@@ -983,6 +987,7 @@ $('check-art').addEventListener('click', () => {
     $('edit-imported').hidden = true;
     $('apply-prompt-step').hidden = false;
     promptFeedback('apply-feedback', '');
+    aiTutorial.advance('apply', { scroll: true });
   } catch (error) {
     const message = error instanceof SyntaxError
       ? 'The response is not valid JSON. Ask your AI to return the complete JSON object.'
@@ -1019,6 +1024,7 @@ function importCheckedArt(replace) {
   $('import-actions').hidden = true;
   $('edit-imported').hidden = false;
   promptFeedback('apply-feedback', message + ' Play the timeline or edit the frames by hand.');
+  aiTutorial.advance('export', { scroll: true, focus: true });
 }
 
 $('load-art').addEventListener('click', () => importCheckedArt(false));
@@ -1140,7 +1146,10 @@ function downloadAnimation(animation, frameRate, filename) {
   save('Exported a ' + gridLabel() + ' GIF with ' + profile + ' colors (' + (bytes.length / 1024).toFixed(1) + ' KB).', filename);
 }
 
-$('export').addEventListener('click', () => downloadAnimation(frames, fps, gifFilename()));
+$('export').addEventListener('click', () => {
+  downloadAnimation(frames, fps, gifFilename());
+  aiTutorial.complete();
+});
 
 const scrollInput = $('scroll-message');
 const scrollCategory = $('scroll-category');
@@ -1305,7 +1314,7 @@ function showProject(nextModel, savedProject, nextMode) {
   applyProject(project, nextMode);
 }
 
-function applyProject(project, mode) {
+function applyProject(project, mode, resumeTutorial = false) {
   $('built-prompt').hidden = true;
   $('built-prompt').value = '';
   artData.value = typeof project.response === 'string' ? project.response : '';
@@ -1315,6 +1324,7 @@ function applyProject(project, mode) {
   promptFeedback('copy-feedback', '');
   promptFeedback('prompt-idea-feedback', '');
   applyModelLayout(project);
+  if (resumeTutorial) aiTutorial.restoreWorkflow();
   if (project.presetTitle || mode === 'preset') renderPresetCategory(project.presetTitle);
   setCreationMode(mode);
   refresh();
@@ -1378,5 +1388,5 @@ for (const id of draftFields) {
 }
 usePromptIdea.addEventListener('click', () => save());
 const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
-applyProject(initialProject, creationMode);
+applyProject(initialProject, creationMode, true);
 renderRecentProjects();

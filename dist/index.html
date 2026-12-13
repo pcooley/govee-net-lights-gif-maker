@@ -14,6 +14,7 @@
 <script defer src="presets.js"></script>
 <script defer src="scrolling-text.js"></script>
 <script defer src="street-preview.js"></script>
+<script defer src="ai-tutorial.js"></script>
 <script defer src="studio.js"></script>
 </head>
 <body>
@@ -163,7 +164,7 @@
           <li class="prompt-step" id="run-prompt-step" hidden>
             <h3>Run it in your AI chat</h3>
             <p>Paste the prompt into ChatGPT, Claude, or Gemini. Send it, then copy the full JSON response.</p>
-            <div class="examples" aria-label="Open an AI chat">
+            <div class="examples" id="tutorial-chat-links" aria-label="Open an AI chat">
               <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
               <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>
               <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a>
@@ -233,6 +234,7 @@
   </div>
   <footer>
     <span>Import your GIF in <strong>Govee Home → Net Lights → DIY</strong>.</span>
+    <a href="#prompt-workflow" id="restart-ai-tutorial">Restart AI tutorial</a>
     <span id="status" role="status">Edits are saved in this browser.</span>
     <nav class="footer-links" aria-label="Project links">
       <a href="https://github.com/pcooley/govee-net-lights-gif-maker">GitHub</a>
@@ -240,5 +242,16 @@
     </nav>
   </footer>
 </main>
+<aside id="ai-tutorial" class="ai-tutorial" aria-labelledby="ai-tutorial-title" tabindex="-1" hidden>
+  <p class="ai-tutorial-step" id="ai-tutorial-step"></p>
+  <div role="status" aria-atomic="true">
+    <h3 id="ai-tutorial-title"></h3>
+    <p id="ai-tutorial-tip"></p>
+  </div>
+  <div class="ai-tutorial-actions">
+    <button type="button" class="button compact accent" id="ai-tutorial-next" hidden></button>
+    <button type="button" class="button compact" id="ai-tutorial-skip">Skip tutorial</button>
+  </div>
+</aside>
 </body>
 </html>
