@@ -129,6 +129,9 @@ select { appearance: none; border: 1px solid var(--border); color: var(--text); 
 #delete-all { color: #ffaaa9; margin-inline-start: auto; }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; color: var(--muted); margin-top: 17px; font-size: .875rem; }
 footer strong { color: var(--text); font-weight: 600; }
+.footer-links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.footer-links a { color: inherit; text-underline-offset: .18em; }
+.footer-links a:hover, .footer-links a:focus-visible { color: var(--text); }
 @media (min-width: 851px) {
   .workspace { grid-template-areas: "editor sidebar" "timeline sidebar"; grid-template-rows: auto 1fr; }
   .editor { grid-area: editor; }
