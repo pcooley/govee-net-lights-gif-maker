@@ -32,7 +32,7 @@ async function checkResponse(page, input) {
 
 test('rejects malformed JSON, off-grid runs, and undefined palette letters', async ({ page }) => {
   for (const [input, message] of [
-    ['{"palette":', 'Paste the complete JSON response'],
+    ['{"palette":', 'The response is not valid JSON'],
     [withRun([39, 0, 'AA']), 'Frame 1 has an invalid run'],
     [withRun([0, 0, 'A A']), 'Frame 1 has an invalid run'],
     [withRun([0, 0, 'C']), 'letter missing from the palette']
@@ -85,4 +85,22 @@ test('appends, enforces timeline capacity, replaces, plays, and exports 60 frame
   const gif = parseGIF(Uint8Array.from(bytes).buffer);
   expect([gif.lsd.width, gif.lsd.height]).toEqual([40, 12]);
   expect(decompressFrames(gif, true)).toHaveLength(60);
+});
+
+test('offers copyable repair instructions and clears them when the response changes', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const response = page.getByLabel('AI response JSON');
+  const instructions = page.getByLabel('Instructions to send to your AI');
+  await checkResponse(page, withRun([39, 0, 'AA']));
+  await expect(response).toHaveAttribute('aria-invalid', 'true');
+  await expect(instructions).toHaveValue(/Frame 1 has an invalid run/);
+  await expect(instructions).toHaveValue(/40 × 12 grid for the Govee H6811/);
+  await page.getByRole('button', { name: 'Copy fix instructions' }).click();
+  await expect(page.locator('#repair-feedback')).toHaveText('Fix instructions copied.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await instructions.inputValue());
+  await response.fill(validJson);
+  await expect(instructions).toBeHidden();
+  await expect(response).not.toHaveAttribute('aria-invalid', 'true');
+  await page.getByRole('button', { name: 'Check response' }).click();
+  await expect(page.getByRole('button', { name: 'Remove existing frames and import' })).toBeVisible();
 });

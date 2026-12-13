@@ -172,10 +172,17 @@
           <li class="prompt-step" id="import-prompt-step" hidden>
             <h3>Import the response</h3>
             <label for="art-data">AI response JSON</label>
-            <textarea id="art-data" rows="4" placeholder="Paste the full JSON response"></textarea>
+            <textarea id="art-data" aria-describedby="import-feedback" rows="4" placeholder="Paste the full JSON response"></textarea>
             <button type="button" class="button wide" id="check-art">Check response</button>
             <button type="button" class="button compact" id="clear-art">Clear JSON</button>
             <p id="import-feedback" class="prompt-feedback" role="status"></p>
+            <div id="repair-art" class="prompt-description" hidden>
+              <p>Send these instructions in the same AI chat, then paste the corrected response above and select Check response again.</p>
+              <label for="repair-prompt">Instructions to send to your AI</label>
+              <textarea id="repair-prompt" rows="5" readonly></textarea>
+              <button type="button" class="button compact" id="copy-repair">Copy fix instructions</button>
+              <p id="repair-feedback" class="prompt-feedback" role="status"></p>
+            </div>
           </li>
           <li class="prompt-step" id="apply-prompt-step" hidden>
             <h3>Generate animation</h3>
