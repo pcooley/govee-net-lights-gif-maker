@@ -1,15 +1,22 @@
 'use strict';
 
-const HEIGHT = 12;
 const LIMIT = 120;
-const netModels = new Map([
-  ['H6811', { width: 40, feet: 9.4, calibrated: true, storage: 'netlight-studio-h6811-v1' }],
-  ['H6810', { width: 20, feet: 4.7, calibrated: false, storage: 'netlight-studio-h6810-v1' }]
-]);
+const modelPicker = document.getElementById('net-model');
+for (const [label, curtain] of [['Net Lights', false], ['Curtain Lights & Lightwall (experimental)', true]]) {
+  const group = document.createElement('optgroup');
+  group.label = label;
+  for (const [id, profile] of lightModels) {
+    if (Boolean(profile.curtain) !== curtain) continue;
+    const name = curtain ? profile.name + ' ' : '';
+    group.append(new Option(name + id + ' · ' + profile.width + ' × ' + profile.height, id));
+  }
+  modelPicker.append(group);
+}
 const preferenceKey = 'netlight-studio-preferred-model';
 const sessionProjects = new Map();
 const recentProjectsKey = 'netlight-studio-recent-projects-v1';
 const projectStorageLimit = 1_000_000;
+const curtainProjectStorageLimit = 2_000_000;
 const creationModes = ['prompt', 'draw', 'preset', 'scroll'];
 const recentProjects = document.getElementById('recent-projects');
 let projectId;
@@ -17,12 +24,13 @@ let exportedFilename;
 let modelId = 'H6811';
 try {
   const savedModel = localStorage.getItem(preferenceKey);
-  if (netModels.has(savedModel)) modelId = savedModel;
+  if (lightModels.has(savedModel)) modelId = savedModel;
 } catch (_) {
   // The default model also works when browser storage is blocked.
 }
-let model = netModels.get(modelId);
+let model = lightModels.get(modelId);
 let WIDTH = model.width;
+let HEIGHT = model.height;
 const gridLabel = () => WIDTH + ' × ' + HEIGHT;
 const $ = id => document.getElementById(id);
 const canvas = $('canvas');
@@ -67,7 +75,7 @@ function generate(theme, seed) {
           put(x, y, speckle > .988 ? 0xe6deff : 0x7859b4);
         }
       }
-      if (theme === 'snow' && (y === 11 || speckle > .955)) put(x, y, y === 11 ? 0x4389b2 : 0xd0ebff);
+      if (theme === 'snow' && (y === HEIGHT - 1 || speckle > .955)) put(x, y, y === HEIGHT - 1 ? 0x4389b2 : 0xd0ebff);
       if (theme === 'stars' && speckle > .865) put(x, y, speckle > .965 ? 0xffedb2 : speckle > .915 ? 0xbda6ff : 0x5370ca);
       if (theme === 'candy') {
         const stripe = (x + y + seed) % 10;
@@ -139,10 +147,10 @@ function motion(base, effect) {
 
 const starterScene = chooseStarterPreset(new Date().getMonth() + 1);
 
-function validTimeline(project, width) {
+function validTimeline(project, { width, height }) {
   return project && Array.isArray(project.frames) && project.frames.length > 0 &&
     project.frames.length <= LIMIT && project.frames.every(frame =>
-      Array.isArray(frame) && frame.length === width * HEIGHT &&
+      Array.isArray(frame) && frame.length === width * height &&
       frame.every(pixel => Number.isInteger(pixel) && pixel >= 0 && pixel <= 0xffffff));
 }
 
@@ -153,7 +161,7 @@ function readRecentProjects() {
       return {
         active: saved.active,
         projects: saved.projects.filter(entry => entry && typeof entry.id === 'string' &&
-          netModels.has(entry.model) && typeof entry.filename === 'string' &&
+          lightModels.has(entry.model) && typeof entry.filename === 'string' &&
           Number.isFinite(entry.edited) && entry.project)
       };
     }
@@ -165,13 +173,15 @@ function readRecentProjects() {
 
 function writeRecentProjects(saved) {
   let encoded = JSON.stringify(saved);
+  const limit = saved.projects.some(entry => lightModels.get(entry.model)?.curtain)
+    ? curtainProjectStorageLimit : projectStorageLimit;
   // Budget two bytes per UTF-16 code unit, including the storage key.
-  while (2 * (recentProjectsKey.length + encoded.length) > projectStorageLimit && saved.projects.length > 1) {
+  while (2 * (recentProjectsKey.length + encoded.length) > limit && saved.projects.length > 1) {
     const oldest = saved.projects.pop();
     if (saved.active[oldest.model] === oldest.id) delete saved.active[oldest.model];
     encoded = JSON.stringify(saved);
   }
-  if (2 * (recentProjectsKey.length + encoded.length) > projectStorageLimit) return false;
+  if (2 * (recentProjectsKey.length + encoded.length) > limit) return false;
   localStorage.setItem(recentProjectsKey, encoded);
   return true;
 }
@@ -184,7 +194,8 @@ function encodeTimeline(animation) {
 
 function decodeProject(entry) {
   const { project } = entry;
-  const cells = netModels.get(entry.model).width * HEIGHT;
+  const { width, height } = lightModels.get(entry.model);
+  const cells = width * height;
   if (!Array.isArray(project.frames) || !project.frames.length || project.frames.length > LIMIT) return;
   try {
     const animation = project.frames.map(encoded => {
@@ -202,9 +213,10 @@ function decodeProject(entry) {
 
 function legacyProject(id) {
   try {
-    const profile = netModels.get(id);
+    const profile = lightModels.get(id);
+    if (!profile.storage) return;
     const old = JSON.parse(localStorage.getItem(profile.storage));
-    if (validTimeline(old, profile.width)) return old;
+    if (validTimeline(old, profile)) return old;
   } catch (_) {
     // Keep editing when browser storage is blocked or the old draft is invalid.
   }
@@ -216,8 +228,9 @@ function restore() {
   const entry = saved.projects.find(item => item.model === modelId && item.id === saved.active[modelId]);
   const existing = (entry && decodeProject(entry)) || legacyProject(modelId);
   if (existing) return existing;
-  const frames = presetFramesForModel(starterScene);
-  return { frames, frameNames: frames.map(() => starterScene[0]), selected: 0, fps: presetFps, starter: true };
+  const scene = model.curtain ? curtainPresetCatalog['Curtain Lights'][0] : starterScene;
+  const frames = presetFramesForModel(scene);
+  return { frames, frameNames: frames.map(() => scene[0]), selected: 0, fps: presetFps, starter: true };
 }
 
 function createProjectId() {
@@ -228,14 +241,14 @@ function migrateLegacyProjects() {
   const saved = readRecentProjects();
   const migrated = [];
   try {
-    for (const [id, profile] of netModels) {
+    for (const [id, profile] of lightModels) {
       const old = legacyProject(id);
       if (!old) continue;
       if (!saved.projects.some(entry => entry.model === id)) {
         const entry = {
           id: createProjectId(), model: id, edited: Date.now(),
           project: { ...old, frames: encodeTimeline(old.frames) },
-          filename: projectName(old.frames, old.frameNames) + '-' + profile.width + 'x' + HEIGHT + '.gif'
+          filename: projectName(old.frames, old.frameNames) + '-' + profile.width + 'x' + profile.height + '.gif'
         };
         saved.active[id] = entry.id;
         saved.projects.push(entry);
@@ -743,8 +756,8 @@ function syncEditorCanvasLabel() {
   canvas.tabIndex = editable ? 0 : -1;
   const view = netPreview ? 'Net View' : 'GIF View';
   canvas.setAttribute('aria-label', street ? 'House preview of the animation on a garage-mounted net.'
-    : editable ? WIDTH + ' by 12 pixel editor. ' + view + '. Use arrow keys to move and Space to apply the selected tool.'
-      : WIDTH + ' by 12 animation preview. ' + view + '.');
+    : editable ? WIDTH + ' by ' + HEIGHT + ' pixel editor. ' + view + '. Use arrow keys to move and Space to apply the selected tool.'
+      : WIDTH + ' by ' + HEIGHT + ' animation preview. ' + view + '.');
 }
 
 function setCreationMode(mode) {
@@ -795,7 +808,7 @@ $('edit-imported').addEventListener('click', () => {
 });
 
 const presetCategory = $('preset-category');
-for (const category of Object.keys(presetCatalog)) presetCategory.add(new Option(category, category));
+const currentPresetCatalog = () => model.curtain ? curtainPresetCatalog : presetCatalog;
 
 let selectedPreset;
 let presetPreviewFrame = 0;
@@ -826,6 +839,7 @@ function showPreset(preset, button) {
 }
 
 function presetFramesForModel(scene) {
+  if (model.curtain) return buildCurtainPreset(scene[2], WIDTH, HEIGHT);
   if (Object.hasOwn(extendedPresets, scene[2])) return buildPresetFrames(scene, WIDTH);
   return buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
     Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
@@ -835,7 +849,7 @@ function presetFramesForModel(scene) {
 function renderPresetCategory(title) {
   const gallery = $('preset-gallery');
   gallery.replaceChildren();
-  for (const scene of presetCatalog[presetCategory.value]) {
+  for (const scene of currentPresetCatalog()[presetCategory.value]) {
     const [title, description] = scene;
     const preset = { title, description, frames: presetFramesForModel(scene) };
     const button = document.createElement('button');
@@ -1114,7 +1128,7 @@ function syncCanvasPreviewControls() {
   else if (!netPreview) note.textContent = 'GIF View shows the animation as flat pixels.';
   else note.textContent = model.calibrated
     ? 'Net View shows LED dots, glow, and estimated H6811 colors.'
-    : 'Net View shows H6810 LED dots and glow in standard RGB.';
+    : 'Net View shows ' + modelId + ' LED dots and glow in standard RGB.';
   syncEditorCanvasLabel();
 }
 
@@ -1186,7 +1200,7 @@ function paintScrollPreview() {
     return;
   }
   const { message, color, effect, intensity, rate } = scrollSettings;
-  paintPlaybackPreview($('scroll-canvas'), buildScrollFrame(message, color, effect, intensity, rate, scrollIndex, WIDTH));
+  paintPlaybackPreview($('scroll-canvas'), buildScrollFrame(message, color, effect, intensity, rate, scrollIndex, WIDTH, HEIGHT));
 }
 
 function refreshScrollPreview(restart = false) {
@@ -1272,7 +1286,7 @@ $('scroll-restart').addEventListener('click', () => refreshScrollPreview(true));
 $('scroll-download').addEventListener('click', () => {
   if (!scrollSettings) return;
   const { message, color, effect, intensity, rate, total } = scrollSettings;
-  const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index, WIDTH));
+  const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index, WIDTH, HEIGHT));
   downloadAnimation(animation, rate, gifFilename(scrollBaseName()));
 });
 
@@ -1294,9 +1308,16 @@ document.querySelectorAll('[data-street-view]').forEach(button => {
 function applyModelLayout(project) {
   $('net-model').value = modelId;
   $('editor-size').textContent = gridLabel() + ' pixels';
-  $('intro-model').textContent = 'Create ' + gridLabel() + ' animated GIFs for your Govee ' + modelId + ' Net Lights.';
+  $('intro-model').textContent = 'Create ' + gridLabel() + ' animated GIFs for your Govee ' + modelId + ' ' + model.name + '.';
+  $('model-compatibility').hidden = !model.curtain;
+  $('import-device').textContent = model.name;
+  document.querySelectorAll('[data-street-view]').forEach(button => {
+    button.hidden = Boolean(model.curtain);
+    if (model.curtain && $(button.dataset.streetView).classList.contains('street-view')) setStreetView(button, false);
+  });
+  presetCategory.replaceChildren(...Object.keys(currentPresetCatalog()).map(category => new Option(category, category)));
   const scrollCanvas = $('scroll-canvas');
-  scrollCanvas.setAttribute('aria-label', WIDTH + ' by 12 LED preview of the scrolling message');
+  scrollCanvas.setAttribute('aria-label', WIDTH + ' by ' + HEIGHT + ' LED preview of the scrolling message');
   for (const [target, scale] of [[canvas, 20], [$('preset-preview'), 10], [scrollCanvas, 20]]) {
     target.width = WIDTH * scale;
     target.height = target.classList.contains('street-view')
@@ -1320,8 +1341,9 @@ function showProject(nextModel, savedProject, nextMode) {
   stopPresetPreview();
   inspirationRequest?.abort();
   modelId = nextModel;
-  model = netModels.get(nextModel);
+  model = lightModels.get(nextModel);
   WIDTH = model.width;
+  HEIGHT = model.height;
   history.length = 0;
   keyboard = pointer = null;
   scrollSettings = selectedPreset = null;
@@ -1357,7 +1379,7 @@ function rememberPreferredModel() {
 
 $('net-model').addEventListener('change', event => {
   const next = event.target.value;
-  if (!netModels.has(next) || next === modelId) return;
+  if (!lightModels.has(next) || next === modelId) return;
   showProject(next, undefined, creationMode);
   rememberPreferredModel();
   announce('Switched to ' + modelId + ' (' + gridLabel() + ').');

@@ -33,7 +33,7 @@ const aiTutorial = (() => {
     export: {
       target: 'export', before: 'title', placement: 'below',
       title: 'Save the GIF',
-      tip: 'Select Export GIF at the top of the page. In Govee Home, open your Net Lights, choose DIY, and import the downloaded GIF.'
+      tip: 'Select Export GIF at the top of the page. In Govee Home, open your lights, choose DIY, and import the downloaded GIF.'
     }
   };
 
