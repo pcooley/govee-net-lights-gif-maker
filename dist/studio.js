@@ -779,11 +779,29 @@ $('copy-animation').addEventListener('click', () => {
 
 let checkedFrames = null;
 const artData = $('art-data');
+const repairPrompt = $('repair-prompt');
+
+$('copy-repair').addEventListener('click', async () => {
+  const instructions = repairPrompt.value;
+  try {
+    await navigator.clipboard.writeText(instructions);
+    if (repairPrompt.value === instructions) promptFeedback('repair-feedback', 'Fix instructions copied.');
+  } catch (_) {
+    if (repairPrompt.value !== instructions) return;
+    repairPrompt.focus();
+    repairPrompt.select();
+    promptFeedback('repair-feedback', 'Copy the selected instructions and paste them into your AI chat.');
+  }
+});
 
 function resetCheckedArt() {
   checkedFrames = null;
   $('apply-prompt-step').hidden = true;
   promptFeedback('import-feedback', '');
+  artData.removeAttribute('aria-invalid');
+  $('repair-art').hidden = true;
+  repairPrompt.value = '';
+  promptFeedback('repair-feedback', '');
   promptFeedback('apply-feedback', '');
 }
 
@@ -795,6 +813,7 @@ $('clear-art').addEventListener('click', () => {
 });
 
 $('check-art').addEventListener('click', () => {
+  resetCheckedArt();
   try {
     checkedFrames = loadPromptArt(artData.value);
     const count = checkedFrames.length;
@@ -805,10 +824,18 @@ $('check-art').addEventListener('click', () => {
     $('apply-prompt-step').hidden = false;
     promptFeedback('apply-feedback', '');
   } catch (error) {
-    checkedFrames = null;
-    $('apply-prompt-step').hidden = true;
-    const message = error instanceof SyntaxError ? 'Paste the complete JSON response from your AI chat.' : error.message;
-    promptFeedback('import-feedback', message, true);
+    const message = error instanceof SyntaxError
+      ? 'The response is not valid JSON. Ask your AI to return the complete JSON object.'
+      : error.message;
+    artData.setAttribute('aria-invalid', 'true');
+    promptFeedback('import-feedback', 'Could not import this response. ' + message, true);
+    repairPrompt.value = [
+      'Please fix your previous JSON response for Netlight Studio. Keep the same scene and requested frame count.',
+      'Netlight Studio reported: ' + message,
+      'Use the original schema and check that every pixel fits the ' + gridLabel() + ' grid for the Govee ' + modelId + '.',
+      'Return the complete corrected JSON object only, without code fences or explanation.'
+    ].join('\n');
+    $('repair-art').hidden = false;
   }
 });
 
