@@ -5,7 +5,12 @@
   "main": "./worker/prompt-inspiration.mjs",
   "ai": { "binding": "AI" },
   "ratelimits": [{ "name": "INSPIRATION_LIMIT", "namespace_id": "6811040", "simple": { "limit": 6, "period": 60 } }],
+  "durable_objects": {
+    "bindings": [{ "name": "INSPIRATION_BUDGET", "class_name": "InspirationBudget" }]
+  },
+  "migrations": [{ "tag": "inspiration-budget-v1", "new_sqlite_classes": ["InspirationBudget"] }],
   "previews": {
+    "vars": { "INSPIRATION_ENV": "preview" },
     "ai": { "binding": "AI" },
     "ratelimits": [{ "name": "INSPIRATION_LIMIT", "namespace_id": "6811040", "simple": { "limit": 6, "period": 60 } }]
   },
