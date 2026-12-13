@@ -83,6 +83,24 @@ function findFencedJson(input) {
   return { payload, standalone: start === 0 && end === input.length };
 }
 
+function findMissingFrameBracket(input) {
+  const trimmed = input.trim();
+  const fenced = findFencedJson(trimmed);
+  const payload = fenced?.standalone ? fenced.payload : trimmed;
+  const boundary = /(\]\s*\]\s*),\s*\[\s*null\s*\]\s*,\s*(\[\s*\d+\s*,\s*\d+\s*,\s*"[.A-L]+"\s*\])/;
+  const match = boundary.exec(payload);
+  if (!match) return '';
+
+  // Confirm the suggested edit produces a valid animation before diagnosing the boundary.
+  try {
+    loadPromptArt(payload.replace(boundary, '$1,[$2'));
+  } catch {
+    return '';
+  }
+  return 'Remove the stray [null] and add an opening [ before ' + match[2] +
+    '. Each frame must be an array of [x, y, "pixels"] runs.';
+}
+
 function loadPromptArt(input) {
   const trimmed = input.trim();
   const fenced = findFencedJson(trimmed);
@@ -117,9 +135,9 @@ function loadPromptArt(input) {
 
   function drawRuns(frame, runs, label) {
     if (!Array.isArray(runs)) throw new Error(label + ' must contain an array of pixel runs.');
-    for (const run of runs) {
+    for (const [index, run] of runs.entries()) {
       if (!Array.isArray(run) || run.length !== 3) {
-        throw new Error(label + ' must use [x, y, "pixels"] runs.');
+        throw new Error(label + ', run ' + (index + 1) + ' must be a [x, y, "pixels"] array.');
       }
       const [x, y, pixels] = run;
       if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || y >= HEIGHT ||

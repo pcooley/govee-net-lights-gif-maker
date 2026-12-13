@@ -1016,10 +1016,11 @@ function checkArtResponse(input) {
     const syntaxError = error instanceof SyntaxError;
     const block = syntaxError && input === artData.value && findFencedJson(input.trim());
     checkJsonBlock.hidden = !block || block.standalone || !block.payload;
+    const frameHint = syntaxError ? findMissingFrameBracket(input) : '';
     const message = syntaxError
-      ? 'The response is not valid JSON. ' + (checkJsonBlock.hidden
+      ? 'The response is not valid JSON. ' + error.message + ' ' + (frameHint || (checkJsonBlock.hidden
         ? 'Copy just the JSON block, or send the fix instructions below to your AI chat.'
-        : 'Check the single JSON block found in your paste, or send the fix instructions below.')
+        : 'Check the single JSON block found in your paste, or send the fix instructions below.'))
       : error.message;
     artData.setAttribute('aria-invalid', 'true');
     promptFeedback('import-feedback', 'Could not import this response. ' + message, true);
@@ -1028,9 +1029,10 @@ function checkArtResponse(input) {
       syntaxError
         ? 'Exact JSON parser error (positions refer to the checked payload after trimming whitespace and any outer fence): ' + error.message
         : 'Netlight Studio validation error: ' + error.message,
+      frameHint,
       'Use the original schema and check that every pixel fits the ' + gridLabel() + ' grid for the Govee ' + modelId + '.',
       'Parse the exact corrected payload and check its structure, frame count, and pixel bounds. Return the complete JSON object in a single fenced JSON code block with no text outside it.'
-    ].join('\n');
+    ].filter(Boolean).join('\n');
     $('repair-art').hidden = false;
   }
 }
