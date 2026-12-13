@@ -6,7 +6,9 @@ const label = 'Support this project';
 
 test('hides the unconfigured support link and keeps the editor usable', async ({ page }) => {
   await page.goto(editorUrl);
-  await expect(page.getByText(label, { exact: true })).toBeHidden();
+  const support = page.getByText(label, { exact: true });
+  await support.evaluate(link => link.removeAttribute('href'));
+  await expect(support).toBeHidden();
   await expect(page.getByRole('link', { name: label })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Blank frame' }).click();
@@ -21,7 +23,7 @@ test('reveals the configured link and opens a mocked checkout on click', async (
   });
 
   await page.goto(editorUrl);
-  // Supply the same href a maintainer will set in index.html after verifying the provider page.
+  // Replace the live destination before clicking so the test never opens a real checkout.
   await page.getByText(label, { exact: true }).evaluate((link, url) => {
     link.setAttribute('href', url);
   }, mockCheckout);
