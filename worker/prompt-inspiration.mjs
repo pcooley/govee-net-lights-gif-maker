@@ -6,7 +6,7 @@ const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const endpoint = '/api/prompt-inspiration';
 
 function json(body, status = 200, headers = {}) {
-  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 }
 
 async function readInput(request) {
@@ -40,6 +40,31 @@ function localContext(timeZone, date = new Date()) {
   return { localDateTime: format.format(date), season };
 }
 
+export class InspirationBudget {
+  constructor(ctx) {
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS daily_budget (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      utc_day TEXT NOT NULL,
+      used INTEGER NOT NULL
+    )`);
+  }
+
+  fetch() {
+    const today = new Date().toISOString().slice(0, 10);
+    const granted = this.sql.exec(`
+      INSERT INTO daily_budget (id, utc_day, used) VALUES (1, ?, 1)
+      ON CONFLICT(id) DO UPDATE SET
+        utc_day = excluded.utc_day,
+        used = CASE WHEN daily_budget.utc_day = excluded.utc_day THEN daily_budget.used + 1 ELSE 1 END
+      WHERE daily_budget.utc_day < excluded.utc_day
+        OR (daily_budget.utc_day = excluded.utc_day AND daily_budget.used < 200)
+      RETURNING used
+    `, today).toArray().length > 0;
+    return new Response(null, { status: granted ? 204 : 429 });
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -69,6 +94,13 @@ export default {
       const key = request.headers.get('CF-Connecting-IP') || 'unknown';
       const { success } = await env.INSPIRATION_LIMIT.limit({ key });
       if (!success) return json({ error: 'Please try again in a minute.' }, 429);
+
+      if (env.INSPIRATION_ENV !== 'preview') {
+        const budget = env.INSPIRATION_BUDGET.getByName('daily');
+        const reservation = await budget.fetch('https://budget.internal/reserve', { method: 'POST' });
+        if (reservation.status === 429) return json({ error: 'Daily AI inspiration limit reached.' }, 429);
+        if (reservation.status !== 204) throw new Error('Could not reserve AI capacity');
+      }
 
       const result = await env.AI.run(model, {
         messages: [
