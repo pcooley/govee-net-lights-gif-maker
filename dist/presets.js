@@ -142,7 +142,7 @@ const presetCatalog = {
     ['Sing Together', 'Musical notes drift beside the lit hanukkiah.', 'hanukkiah', ['music', 'bob', 3], ['music', 'bob', 36, 7]],
     ["Spin, Dreidel!", 'SPIN scrolls across the net ahead of a turning dreidel.', 'spin'],
     ['Hanukkah Gifts', 'Ribboned boxes bob against winter stars.', 'snow', ['gift', 'parade']],
-    ["Eight Nights", 'The shamash lights the eight candles one night at a time.', 'eightNights']
+    ["Light the Menorah", 'The shamash lights the eight candles one night at a time.', 'eightNights']
   ],
   'Christmas': [
     ['Sleigh Ride', 'A bright red sleigh and reindeer glide across the snow.', 'snow', ['sleigh', 'travel', 0], ['deer', 'travel', 10]],
@@ -175,7 +175,7 @@ const presetCatalog = {
     ['Party Hat Parade', 'Three party hats take turns dancing.', 'stars', ['hat', 'parade']],
     ['Cupcake Choir', 'Cupcakes bounce in a frosting-colored line.', 'confetti', ['cupcake', 'parade']],
     ["Confetti Countdown", 'Count down from 3 to 1, then watch a burst of color fan out.', 'countdown'],
-    ["Make a Wish", 'MAKE A WISH scrolls by with a candlelit cake at the end.', 'wish'],
+    ["Birthday Wish Parade", 'MAKE A WISH scrolls by with a candlelit cake at the end.', 'wish'],
     ['Hooray Hearts', 'Big pink hearts float up between tiny stars.', 'stars', ['heart', 'parade']],
     ['Golden Milestone', 'A gold star rises above two little gifts.', 'fireworks', ['star', 'bob'], ['gift', 'low', 7], ['gift', 'low', 32]],
     ['Dance Break', 'A music note bounces between two party hats.', 'confetti', ['music', 'bob'], ['hat', 'sway', 6], ['hat', 'sway', 33, 8]]

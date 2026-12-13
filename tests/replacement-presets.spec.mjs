@@ -5,9 +5,9 @@ import { decompressFrames, parseGIF } from 'gifuct-js';
 const editorUrl = new URL('../dist/index.html', import.meta.url).href;
 const groups = [
   ['Halloween', ["Witches' Warning"]],
-  ['Hanukkah', ['Gelt Rush', 'Spin, Dreidel!', 'Eight Nights']],
+  ['Hanukkah', ['Gelt Rush', 'Spin, Dreidel!', 'Light the Menorah']],
   ['Christmas', ['Run, Gingerbread!', 'Cocoa Steam']],
-  ['Birthdays & Parties', ['Confetti Countdown', 'Make a Wish']],
+  ['Birthdays & Parties', ['Confetti Countdown', 'Birthday Wish Parade']],
   ['Ocean & Summer', ["Surf's Up"]],
   ['Retro Arcade', ['Extra Life']]
 ];
