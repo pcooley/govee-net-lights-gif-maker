@@ -11,6 +11,12 @@ Create custom 40 × 12 animated GIFs for Govee H6811 Net Lights and import them 
 
 The editor saves your work in the current browser. Export a GIF when you’re ready to transfer it to another device.
 
+## Validate changes
+
+Use Node.js 22 or later and Python 3. Install the test tools once with `npm ci` and `npx playwright install chromium --only-shell`. On Linux, add `--with-deps` to install Chromium's system dependencies if needed.
+
+Run `npm run validate` from the repository root. GitHub runs the same command for pull requests and tagged releases. The import and GIF export tests use a deterministic fixture and run without a live AI service or physical lights.
+
 ## License
 
 [MIT](LICENSE)
