@@ -21,6 +21,10 @@ Run `npm run validate` from the repository root. GitHub runs the same command fo
 
 See [production verification and rollback](docs/production-releases.md).
 
+## Optional project support link
+
+To enable **Support this project**, set the `href` on the `project-support` link in `dist/index.html` to the verified HTTPS Buy Me a Coffee checkout URL. An absent or empty `href` hides the link. The site uses a plain outbound link and does not embed the provider's scripts.
+
 ## License
 
 [MIT](LICENSE)

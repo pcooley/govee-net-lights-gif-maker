@@ -127,6 +127,8 @@ select { appearance: none; border: 1px solid var(--border); color: var(--text); 
 #delete-all { color: #ffaaa9; margin-inline-start: auto; }
 footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; color: var(--muted); margin-top: 17px; font-size: .875rem; }
 footer strong { color: var(--text); font-weight: 600; }
+#project-support { display: inline-flex; align-items: center; text-decoration: none; }
+#project-support:not([href]), #project-support[href=""] { display: none; }
 @media (min-width: 851px) {
   .workspace { grid-template-areas: "editor sidebar" "timeline sidebar"; grid-template-rows: auto 1fr; }
   .editor { grid-area: editor; }
