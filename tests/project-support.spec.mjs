@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const editorUrl = new URL('../dist/index.html', import.meta.url).href;
 const mockCheckout = 'https://www.buymeacoffee.com/netlight-studio-test';
-const label = 'Support this project';
+const label = 'Buy me a coffee';
 
 test('hides the unconfigured support link and keeps the editor usable', async ({ page }) => {
   await page.goto(editorUrl);
@@ -39,4 +39,32 @@ test('reveals the configured link and opens a mocked checkout on click', async (
   await expect(popup).toHaveURL(mockCheckout);
   expect(checkoutRequests).toBe(1);
   await expect(page).toHaveURL(editorUrl);
+});
+
+test('keeps the support link in the title bar on desktop and mobile', async ({ page }) => {
+  await page.goto(editorUrl);
+  const header = page.getByRole('banner');
+  const support = header.getByRole('link', { name: label });
+  const brand = header.locator('.brand');
+  const model = header.getByLabel('Net light model');
+  const exportButton = header.getByRole('button', { name: 'Export GIF' });
+  await expect(page.getByRole('link', { name: label })).toHaveCount(1);
+
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect(brand).toBeInViewport({ ratio: 1 });
+    await expect(support).toBeInViewport({ ratio: 1 });
+    await expect(model).toBeInViewport({ ratio: 1 });
+    await expect(exportButton).toBeInViewport({ ratio: 1 });
+  }
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect((await support.boundingBox()).x).toBeGreaterThan((await brand.boundingBox()).x);
+  expect((await support.boundingBox()).x).toBeLessThan((await model.boundingBox()).x);
+
+  const fontSize = locator => locator.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  expect(await fontSize(support)).toBeLessThan(await fontSize(brand));
+  await page.keyboard.press('Tab');
+  await expect(support).toBeFocused();
+  await expect(support).toHaveCSS('outline-style', 'solid');
 });
