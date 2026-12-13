@@ -1,25 +1,74 @@
 'use strict';
 
-function chatArtPrompt(description, frameCount = 1, frameRate = 6) {
+function promptArtSchema(frameCount) {
+  const properties = {
+    palette: {
+      type: 'object',
+      maxProperties: 12,
+      propertyNames: { pattern: '^[A-L]$' },
+      additionalProperties: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$', minLength: 7, maxLength: 7 }
+    }
+  };
+  const count = length => ({ minItems: length, maxItems: length });
+  const schema = {
+    $schema: 'https://json-schema.org/draft/2020-12/schema',
+    type: 'object',
+    additionalProperties: false,
+    properties
+  };
+
   if (frameCount > 1) {
-    return [
-      'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for the Govee H6811 Net Lights. Each frame is 40 columns wide by 12 rows tall.',
-      'Netlight Studio will turn your JSON into a GIF at ' + frameRate + ' frames per second. Return only an animation JSON object with "palette", "background", and "frames".',
-      'Map up to 12 letters A–L to #RRGGBB hex colors in "palette". A dot turns an LED off.',
-      'Draw with horizontal runs of pixels written as [x,y,"pixels"]. Coordinates are zero-based from the top-left. Keep x between 0 and 39, y between 0 and 11, and x + string length at most 40. Use only palette letters and dots in each run. Example: [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
-      'Use "background" for static runs, or set it to []. Every frame starts from that background. Put exactly ' + frameCount + ' arrays of runs in "frames", in playback order. Redraw each moving object wherever it appears, since frames do not carry over pixels.',
-      'Use bold silhouettes. Change the position, pose, or lighting across frames so the requested motion is visible. If a character walks across the display, move it across the grid and alternate its stride. Make the last frame lead naturally into the first without duplicating it.',
-      'Before returning the JSON, count the entries in "frames" and verify there are exactly ' + frameCount + '. Check that every run fits the display and every letter is in the palette.',
-      'Scene and motion: ' + JSON.stringify(description)
-    ].join('\n');
+    const runs = { type: 'array', items: { $ref: '#/$defs/run' } };
+    properties.background = runs;
+    properties.frames = { type: 'array', ...count(frameCount), items: runs };
+    schema.$defs = {
+      run: {
+        type: 'array',
+        ...count(3),
+        prefixItems: [
+          { type: 'integer', minimum: 0, maximum: 39 },
+          { type: 'integer', minimum: 0, maximum: 11 },
+          { type: 'string', minLength: 1, maxLength: 40, pattern: '^[.A-L]+(?![\\s\\S])' }
+        ],
+        items: false
+      }
+    };
+  } else {
+    properties.rows = {
+      type: 'array',
+      ...count(12),
+      items: { type: 'string', minLength: 40, maxLength: 40, pattern: '^[.A-L]{40}$' }
+    };
   }
+  schema.required = Object.keys(properties);
+  return schema;
+}
+
+function chatArtPrompt(description, frameCount = 1, frameRate = 6) {
+  const animated = frameCount > 1;
+  const directions = animated ? [
+    'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee H6811 LED net. The 40 × 12 display plays at ' + frameRate + ' frames per second.',
+    'Draw horizontal runs as [x,y,"pixels"], measured from the top-left at (0,0). For example, [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
+    'Put static art in "background" or use []. Each frame starts from that background. Redraw moving objects in every frame where they appear. Use [] for a frame that intentionally shows only the background.',
+    'Use one clear action that reads at the playback speed. For a walking character, move it across the grid and alternate its stride. Make the last pose lead back into the first without duplicating it.'
+  ] : [
+    'Create one pixel-art image for a Govee H6811 LED net with 40 columns and 12 rows.',
+    'Put the rows in top-to-bottom order. Each row must have exactly 40 characters.'
+  ];
 
   return [
-    'Create one pixel-art frame for a Govee LED display, 40 columns wide by 12 rows tall.',
-    'Use bold silhouettes. A dot means an off LED. Use up to 12 letters from A to L for lit colors.',
-    'Return only a JSON object with "palette" mapping each used letter to a #RRGGBB hex color, and "rows" containing exactly 12 strings of exactly 40 characters each.',
-    'Check the row count and lengths before answering. Put row 1 at the top. Do not add a border or use any other symbols.',
-    'Scene description: ' + JSON.stringify(description)
+    ...directions,
+    'Think of the 40 × 12 grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
+    'Make the scene feel warm and playful. Give people one easy-to-spot reason to smile, such as an expressive pose, a cozy glow, or a small visual surprise that fits the scene.',
+    'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
+    'Return only one complete JSON object that matches this JSON Schema. No Markdown fences, explanations, comments, or omitted entries.',
+    JSON.stringify(promptArtSchema(frameCount), null, 2),
+    'Before replying, parse the final JSON and validate it against the schema if you can run a validator. Otherwise check every required field and count manually. Fix any failures and recheck before returning.',
+    animated
+      ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ 40. Fill in every frame explicitly, even when a pose repeats.'
+      : 'Count all 12 rows and verify that each contains exactly 40 pixels.',
+    'Check that every pixel letter exists in the palette and that pixel strings contain no whitespace. Resolve any placeholders and confirm the JSON closes with all brackets and braces balanced.',
+    (animated ? 'Scene and motion: ' : 'Scene description: ') + JSON.stringify(description)
   ].join('\n');
 }
 
