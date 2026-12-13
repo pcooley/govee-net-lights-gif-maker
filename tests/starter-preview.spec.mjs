@@ -17,33 +17,38 @@ test('uses the local month and the 80/20 boundary for starter presets', async ({
   expect(await pick(0, 10)).toBe(titles.halloween);
 });
 
-test('autoplays a separate sample and remembers a pause when switching modes', async ({ page }) => {
+test('loads and autoplays the example on the main canvas and timeline', async ({ page }) => {
   await page.goto(editorUrl);
-  const preview = page.locator('#starter-canvas');
-  const frame = () => preview.evaluate(canvas => canvas.toDataURL());
+  const canvas = page.locator('#canvas');
+  const play = page.locator('#play');
+  const frame = () => canvas.evaluate(canvas => canvas.toDataURL());
+  await expect(page.locator('#prompt-workflow canvas')).toHaveCount(0);
+  await expect(page.locator('#frame-count')).toHaveText('18 frames');
+  await expect(page.locator('#frames .frame')).toHaveCount(18);
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
   const firstFrame = await frame();
   await expect.poll(frame).not.toBe(firstFrame);
-  await expect(page.locator('#play')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#frame-count')).toHaveText('1 frame');
-  await page.getByRole('button', { name: 'Blank frame' }).click();
-  await page.getByRole('button', { name: 'Pause example' }).click();
-  const pausedFrame = await frame();
+
+  await play.click();
   await page.getByRole('button', { name: 'Browse presets' }).click();
-  await expect(preview).toBeHidden();
   await page.getByRole('button', { name: 'Create with AI' }).click();
-  await expect(page.getByRole('button', { name: 'Play example' })).toBeVisible();
-  expect(await frame()).toBe(pausedFrame);
-  await page.getByLabel('Net light model').selectOption('H6810');
-  await expect(preview).toHaveAttribute('width', '200');
-  await page.getByLabel('Net light model').selectOption('H6811');
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Blank frame' }).click();
   await page.reload();
-  await expect(page.locator('#frame-count')).toHaveText('2 frames');
+  await expect(page.locator('#frame-count')).toHaveText('19 frames');
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+
+  await page.getByLabel('Net light model').selectOption('H6810');
+  await expect(canvas).toHaveAttribute('width', '400');
+  await expect(page.locator('#frame-count')).toHaveText('18 frames');
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('offers manual playback for visitors who prefer reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(editorUrl);
-  await expect(page.getByRole('button', { name: 'Play example' })).toBeVisible();
-  await page.getByRole('button', { name: 'Play example' }).click();
-  await expect(page.getByRole('button', { name: 'Pause example' })).toBeVisible();
+  const play = page.locator('#play');
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'true');
 });

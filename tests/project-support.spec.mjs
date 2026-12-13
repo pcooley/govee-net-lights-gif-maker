@@ -12,7 +12,7 @@ test('hides the unconfigured support link and keeps the editor usable', async ({
   await expect(page.getByRole('link', { name: label })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Blank frame' }).click();
-  await expect(page.locator('#frame-count')).toHaveText('2 frames');
+  await expect(page.locator('#frame-count')).toHaveText('19 frames');
 });
 
 test('reveals the configured link and opens a mocked checkout on click', async ({ page, context }) => {
