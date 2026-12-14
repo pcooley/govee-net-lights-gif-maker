@@ -84,7 +84,28 @@ test('appends, enforces timeline capacity, replaces, plays, and exports 60 frame
   const bytes = await readFile(await download.path());
   const gif = parseGIF(Uint8Array.from(bytes).buffer);
   expect([gif.lsd.width, gif.lsd.height]).toEqual([40, 12]);
-  expect(decompressFrames(gif, true)).toHaveLength(60);
+  const loop = gif.frames.find(frame => frame.application?.id === 'NETSCAPE2.0');
+  // Sub-block ID 1 followed by the little-endian loop count (0 means forever).
+  expect(Array.from(loop?.application.blocks ?? [])).toEqual([1, 0, 0]);
+
+  const frames = decompressFrames(gif, true);
+  expect(frames).toHaveLength(60);
+  // At 6 fps, each three-frame cycle lasts 50 centiseconds.
+  expect(frames.map(frame => frame.delay)).toEqual(Array.from({ length: 20 }, () => [170, 160, 170]).flat());
+
+  // Fixed H6811 export RGBAs for off, palette A (#44aaff), and palette B (#ff8822).
+  const off = Buffer.from([0, 0, 0, 255]);
+  const blue = Buffer.from([14, 66, 255, 255]);
+  const orange = Buffer.from([255, 68, 7, 255]);
+  const background = Buffer.alloc(40 * 12 * 4).fill(off);
+  background.fill(orange, 40 * 11 * 4, (40 * 11 + 4) * 4);
+
+  for (const [index, frame] of frames.entries()) {
+    expect(frame.dims, `GIF frame ${index + 1} bounds`).toEqual({ left: 0, top: 0, width: 40, height: 12 });
+    const expected = Buffer.from(background);
+    blue.copy(expected, index * 4);
+    expect(Buffer.from(frame.patch), `GIF frame ${index + 1} pixels`).toEqual(expected);
+  }
 });
 
 test('offers copyable repair instructions and clears them when the response changes', async ({ page, context }) => {
