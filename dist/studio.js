@@ -939,7 +939,7 @@ $('preset-download').addEventListener('click', () => {
   downloadAnimation(selectedPreset.frames, presetFps, gifFilename(presetBaseName()));
 });
 
-async function copyChatPrompt(frameCount) {
+async function copyChatPrompt(frameCount, copyButton) {
   const description = $('art-prompt').value.trim();
   if (!description) {
     promptFeedback('copy-feedback', 'Describe your animation in step 1 first.', true);
@@ -961,17 +961,21 @@ async function copyChatPrompt(frameCount) {
   } catch (_) {
     if (sourceModel !== modelId) return;
     built.hidden = false;
-    built.focus();
-    built.select();
-    promptFeedback('copy-feedback', 'Copy the selected prompt, then run it in your AI chat.');
+    if (document.activeElement === copyButton) {
+      built.focus();
+      built.select();
+      promptFeedback('copy-feedback', 'Copy the selected prompt, then run it in your AI chat.');
+    } else {
+      promptFeedback('copy-feedback', 'Copy the prompt, then run it in your AI chat.');
+    }
   }
-  aiTutorial.advance('chat', { scroll: built.hidden });
+  aiTutorial.advance('chat', { scroll: built.hidden && document.activeElement === copyButton });
 }
 
-$('copy-art').addEventListener('click', () => copyChatPrompt(1));
-$('copy-animation').addEventListener('click', () => {
+$('copy-art').addEventListener('click', event => copyChatPrompt(1, event.currentTarget));
+$('copy-animation').addEventListener('click', event => {
   const count = $('chat-frames');
-  if (count.reportValidity()) copyChatPrompt(count.valueAsNumber);
+  if (count.reportValidity()) copyChatPrompt(count.valueAsNumber, event.currentTarget);
 });
 
 let checkedFrames = null;
