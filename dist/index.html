@@ -42,6 +42,19 @@
   </div>
   <p id="project-status" role="status" hidden></p>
 </header>
+<dialog id="delete-project-dialog" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
+  <form id="delete-project-form">
+    <h2 id="delete-project-title">Delete a saved project</h2>
+    <p id="delete-project-description">This permanently removes the selected project from this browser.</p>
+    <label for="delete-project-choice">Project to delete</label>
+    <select id="delete-project-choice" required></select>
+    <p id="delete-project-error" role="alert" hidden></p>
+    <div class="actions">
+      <button id="cancel-delete-project" class="button" type="button" autofocus>Cancel</button>
+      <button id="confirm-delete-project" class="button" type="submit" disabled>Delete project</button>
+    </div>
+  </form>
+</dialog>
 <main>
   <section class="intro" aria-labelledby="title">
     <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="intro-model">Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p><p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p></div>

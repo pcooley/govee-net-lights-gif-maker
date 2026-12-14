@@ -305,11 +305,14 @@ function projectStatus(message = '') {
   status.hidden = !message;
 }
 
+function projectOption(entry) {
+  return new Option(entry.filename + ' · ' + new Date(entry.edited).toLocaleString() + ' · ' + entry.model, entry.id);
+}
+
 function renderRecentProjects(saved = readRecentProjects()) {
-  const list = saved.projects.map(entry => new Option(
-    entry.filename + ' · ' + new Date(entry.edited).toLocaleString() + ' · ' + entry.model, entry.id
-  ));
-  recentProjects.replaceChildren(new Option('Recent projects', ''), new Option('New project', 'new'), ...list);
+  const options = [new Option('Recent projects', ''), new Option('New project', 'new')];
+  if (saved.projects.length) options.push(new Option('Delete a project…', 'delete'));
+  recentProjects.replaceChildren(...options, ...saved.projects.map(projectOption));
 }
 
 function save(message, filename) {
@@ -1460,16 +1463,76 @@ $('net-model').addEventListener('change', event => {
   announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
 });
 
+const deleteProjectDialog = $('delete-project-dialog');
+const deleteProjectChoice = $('delete-project-choice');
+const confirmDeleteProject = $('confirm-delete-project');
+
+function setDeleteProjectError(message = '') {
+  const error = $('delete-project-error');
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function openDeleteProjectDialog(saved) {
+  deleteProjectChoice.replaceChildren(new Option('Choose a project', ''), ...saved.projects.map(projectOption));
+  confirmDeleteProject.disabled = true;
+  setDeleteProjectError();
+  deleteProjectDialog.showModal();
+  deleteProjectChoice.focus();
+}
+
+function showBlankProject() {
+  showProject(modelId, { frames: [empty()], frameNames: [''], selected: 0, fps: 6 }, 'draw');
+}
+
+$('cancel-delete-project').addEventListener('click', () => deleteProjectDialog.close());
+deleteProjectChoice.addEventListener('change', () => {
+  confirmDeleteProject.disabled = !deleteProjectChoice.value;
+  setDeleteProjectError();
+});
+$('delete-project-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const id = deleteProjectChoice.value;
+  if (!id) return;
+  const saved = readRecentProjects();
+  const entry = saved.projects.find(project => project.id === id);
+  if (!entry) {
+    setDeleteProjectError('This project is no longer available in browser storage.');
+    renderRecentProjects(saved);
+    return;
+  }
+
+  saved.projects = saved.projects.filter(project => project.id !== id);
+  if (saved.active[entry.model] === id) delete saved.active[entry.model];
+  try {
+    // Deletion should only remove the chosen project, even if the storage budget changes.
+    localStorage.setItem(recentProjectsKey, JSON.stringify(saved));
+  } catch (_) {
+    setDeleteProjectError('The project could not be deleted. Browser storage is unavailable.');
+    return;
+  }
+
+  if (sessionProjects.get(entry.model)?.id === id) sessionProjects.delete(entry.model);
+  if (projectId === id) showBlankProject();
+  renderRecentProjects(saved);
+  deleteProjectDialog.close();
+  projectStatus('Deleted ' + entry.filename + '.');
+});
+
 recentProjects.addEventListener('change', () => {
   const id = recentProjects.value;
   recentProjects.value = '';
   if (!id) return;
   if (id === 'new') {
-    showProject(modelId, { frames: [empty()], frameNames: [''], selected: 0, fps: 6 }, 'draw');
+    showBlankProject();
     save('Started a new project.');
     return;
   }
   const saved = readRecentProjects();
+  if (id === 'delete') {
+    openDeleteProjectDialog(saved);
+    return;
+  }
   const entry = saved.projects.find(item => item.id === id);
   const project = entry && decodeProject(entry);
   if (!project) {
