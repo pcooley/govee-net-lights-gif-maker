@@ -115,5 +115,72 @@ test('cancels or deletes a chosen saved project from Recent projects', async ({ 
   await expect(page.locator('#frame-count')).toHaveText('1 frame');
   expect(await saved()).toEqual({ active: {}, projects: [] });
   await page.reload();
-  await expect(projects.locator('option')).toHaveCount(2);
+  await expect(projects.locator('option')).toHaveCount(4);
+});
+
+test('shares an editable project across browser contexts', async ({ page, browser }) => {
+  await page.goto(editorUrl);
+  const projects = page.getByLabel('Recent projects');
+  await page.getByLabel('Net light model').selectOption('H6810');
+  await projects.selectOption('new');
+  await page.getByRole('button', { name: 'Blank frame' }).click();
+  await page.locator('#speed').selectOption('4');
+  const downloadStarted = page.waitForEvent('download');
+  await projects.selectOption('download');
+  const download = await downloadStarted;
+  expect(download.suggestedFilename()).toMatch(/\.netlight\.json$/);
+  const file = await download.path();
+
+  const receiver = await browser.newContext();
+  try {
+    const target = await receiver.newPage();
+    await target.goto(editorUrl);
+    const dialog = target.getByRole('dialog', { name: 'Import project JSON' });
+    const input = dialog.getByLabel('Project JSON file');
+    const submit = dialog.getByRole('button', { name: 'Import project', exact: true });
+    const openImport = () => target.getByLabel('Recent projects').selectOption('import');
+    const importFile = async file => {
+      await openImport();
+      await input.setInputFiles(file);
+      await submit.click();
+    };
+    const status = target.locator('#project-status');
+    await openImport();
+    await expect(dialog).toBeVisible();
+    const picker = target.waitForEvent('filechooser');
+    await input.click();
+    await (await picker).setFiles([]);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(target.getByLabel('Net light model')).toHaveValue('H6811');
+
+    await importFile(file);
+    await expect(status).toContainText('Imported');
+    await expect(target.getByLabel('Net light model')).toHaveValue('H6810');
+    await expect(target.locator('#frame-count')).toHaveText('2 frames');
+    await expect(target.locator('#speed')).toHaveValue('4');
+    await importFile(file);
+    await expect(target.locator('#recent-projects optgroup[label="Saved projects"] option')).toHaveCount(2);
+    await target.reload();
+    await expect(target.locator('#frame-count')).toHaveText('2 frames');
+    await target.getByRole('button', { name: 'Blank frame' }).click();
+    await expect(target.locator('#frame-count')).toHaveText('3 frames');
+
+    const readSaved = () => target.evaluate(key => localStorage.getItem(key), storageKey);
+    const before = await readSaved();
+    await importFile({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{') });
+    await expect(dialog.getByRole('alert')).toContainText('does not contain valid JSON');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    expect(await readSaved()).toBe(before);
+
+    await target.evaluate(() => {
+      Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };
+    });
+    await importFile(file);
+    await expect(dialog.getByRole('alert')).toContainText('could not save this project');
+    expect(await readSaved()).toBe(before);
+    await expect(target.locator('#frame-count')).toHaveText('3 frames');
+  } finally {
+    await receiver.close();
+  }
 });

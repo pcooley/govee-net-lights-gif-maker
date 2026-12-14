@@ -225,7 +225,7 @@ footer strong { color: var(--text); font-weight: 600; }
   .scroll-preview { border-inline-start: 0; border-top: 1px solid var(--border); }
 }
 
-#delete-project-dialog {
+.project-dialog {
   width: min(30rem, calc(100% - 2rem));
   padding: 20px;
   color: var(--text);
@@ -233,12 +233,12 @@ footer strong { color: var(--text); font-weight: 600; }
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-#delete-project-dialog::backdrop { background: rgb(0 0 0 / 65%); }
-#delete-project-dialog form { display: grid; gap: 12px; }
-#delete-project-dialog h2, #delete-project-dialog p { margin: 0; }
-#delete-project-dialog p { color: var(--muted); }
-#delete-project-dialog select { width: 100%; min-width: 0; }
-#delete-project-dialog .actions { justify-content: flex-end; }
+.project-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.project-dialog form { display: grid; gap: 12px; }
+.project-dialog h2, .project-dialog p { margin: 0; }
+.project-dialog p { color: var(--muted); }
+.project-dialog input, .project-dialog select { width: 100%; min-width: 0; }
+.project-dialog .actions { justify-content: flex-end; }
 #confirm-delete-project { color: #ffb4ac; }
 #recent-projects { width: 10rem; max-width: 100%; }
 #project-status { flex-basis: 100%; font-size: .8125rem; text-align: end; }
