@@ -28,7 +28,6 @@
     </select>
     <select id="recent-projects" aria-label="Recent projects" aria-describedby="project-status">
       <option value="">Recent projects</option>
-      <option value="new">New project</option>
     </select>
     <div class="export-actions" id="export-actions">
       <button class="primary" id="export" type="button">Export GIF</button>
@@ -42,6 +41,31 @@
   </div>
   <p id="project-status" role="status" hidden></p>
 </header>
+<dialog class="project-dialog" id="import-project-dialog" aria-labelledby="import-project-title">
+  <form id="import-project-form">
+    <h2 id="import-project-title">Import project JSON</h2>
+    <label for="project-file">Project JSON file</label>
+    <input id="project-file" type="file" accept=".json,application/json" required>
+    <p id="import-project-error" role="alert" hidden></p>
+    <div class="actions">
+      <button id="cancel-import-project" class="button" type="button">Cancel</button>
+      <button class="button" type="submit">Import project</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="project-dialog" id="delete-project-dialog" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
+  <form id="delete-project-form">
+    <h2 id="delete-project-title">Delete a saved project</h2>
+    <p id="delete-project-description">This permanently removes the selected project from this browser.</p>
+    <label for="delete-project-choice">Project to delete</label>
+    <select id="delete-project-choice" required></select>
+    <p id="delete-project-error" role="alert" hidden></p>
+    <div class="actions">
+      <button id="cancel-delete-project" class="button" type="button" autofocus>Cancel</button>
+      <button id="confirm-delete-project" class="button" type="submit" disabled>Delete project</button>
+    </div>
+  </form>
+</dialog>
 <main>
   <section class="intro" aria-labelledby="title">
     <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="intro-model">Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p><p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p></div>
@@ -162,7 +186,7 @@
           <li class="prompt-step">
             <h3>Build the AI prompt</h3>
             <label for="chat-frames">Animation frames</label>
-            <input id="chat-frames" type="number" min="2" max="60" step="1" value="8" required aria-describedby="chat-frame-range">
+            <input id="chat-frames" type="number" min="2" max="60" step="1" value="20" required aria-describedby="chat-frame-range">
             <p id="chat-frame-range" class="metadata">Choose 2–60 frames.</p>
             <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
             <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>

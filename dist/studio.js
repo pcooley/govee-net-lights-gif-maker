@@ -171,12 +171,12 @@ function readRecentProjects() {
   return { active: {}, projects: [] };
 }
 
-function writeRecentProjects(saved) {
+function writeRecentProjects(saved, { evictOldest = true } = {}) {
   let encoded = JSON.stringify(saved);
   const limit = saved.projects.some(entry => lightModels.get(entry.model)?.curtain)
     ? curtainProjectStorageLimit : projectStorageLimit;
   // Budget two bytes per UTF-16 code unit, including the storage key.
-  while (2 * (recentProjectsKey.length + encoded.length) > limit && saved.projects.length > 1) {
+  while (evictOldest && 2 * (recentProjectsKey.length + encoded.length) > limit && saved.projects.length > 1) {
     const oldest = saved.projects.pop();
     if (saved.active[oldest.model] === oldest.id) delete saved.active[oldest.model];
     encoded = JSON.stringify(saved);
@@ -305,31 +305,54 @@ function projectStatus(message = '') {
   status.hidden = !message;
 }
 
+function projectOption(entry) {
+  return new Option(entry.filename + ' · ' + new Date(entry.edited).toLocaleString() + ' · ' + entry.model, entry.id);
+}
+
 function renderRecentProjects(saved = readRecentProjects()) {
-  const list = saved.projects.map(entry => new Option(
-    entry.filename + ' · ' + new Date(entry.edited).toLocaleString() + ' · ' + entry.model, entry.id
-  ));
-  recentProjects.replaceChildren(new Option('Recent projects', ''), new Option('New project', 'new'), ...list);
+  const actions = document.createElement('optgroup');
+  actions.label = 'Project actions';
+  actions.append(
+    new Option('New project', 'new'),
+    new Option('Download project JSON', 'download'),
+    new Option('Import project JSON', 'import')
+  );
+  if (saved.projects.length) actions.append(new Option('Delete a project…', 'delete'));
+  recentProjects.replaceChildren(new Option('Recent projects', ''), actions);
+  if (saved.projects.length) {
+    const projects = document.createElement('optgroup');
+    projects.label = 'Saved projects';
+    projects.append(...saved.projects.map(projectOption));
+    recentProjects.append(projects);
+  }
+}
+
+function currentProjectSnapshot() {
+  const name = creationMode === 'scroll' ? scrollBaseName() :
+    creationMode === 'preset' && selectedPreset ? presetBaseName() : startingCanvasName();
+  const displayName = exportedFilename || name + '-' + WIDTH + 'x' + HEIGHT + '.gif';
+  const draft = Object.fromEntries(draftFields.map(id => [id, $(id).value]));
+  return {
+    filename: displayName,
+    project: {
+      frames, frameNames, selected, fps, draft,
+      mode: creationMode, response: artData.value, presetTitle: selectedPreset?.title, exportedFilename
+    }
+  };
 }
 
 function save(message, filename) {
   projectId ||= createProjectId();
   if (filename) exportedFilename = filename;
-  const name = creationMode === 'scroll' ? scrollBaseName() :
-    creationMode === 'preset' && selectedPreset ? presetBaseName() : startingCanvasName();
-  const displayName = exportedFilename || name + '-' + WIDTH + 'x' + HEIGHT + '.gif';
-  const draft = Object.fromEntries(draftFields.map(id => [id, $(id).value]));
-  const project = {
-    id: projectId, frames, frameNames, selected, fps, draft,
-    mode: creationMode, response: artData.value, presetTitle: selectedPreset?.title, exportedFilename
-  };
+  const snapshot = currentProjectSnapshot();
+  const project = { ...snapshot.project, id: projectId };
   sessionProjects.set(modelId, project);
   try {
     const saved = readRecentProjects();
     saved.active[modelId] = projectId;
     saved.projects = saved.projects.filter(entry => entry.id !== projectId);
     saved.projects.unshift({
-      id: projectId, model: modelId, filename: displayName, edited: Date.now(),
+      id: projectId, model: modelId, filename: snapshot.filename, edited: Date.now(),
       project: { ...project, frames: encodeTimeline(frames) }
     });
     if (!writeRecentProjects(saved)) {
@@ -1173,7 +1196,11 @@ function downloadAnimation(animation, frameRate, filename) {
 }
 
 function downloadGifBytes(bytes, filename) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+  downloadFile(new Blob([bytes], { type: 'image/gif' }), filename);
+}
+
+function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
@@ -1460,16 +1487,202 @@ $('net-model').addEventListener('change', event => {
   announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
 });
 
+const deleteProjectDialog = $('delete-project-dialog');
+const deleteProjectChoice = $('delete-project-choice');
+const confirmDeleteProject = $('confirm-delete-project');
+
+function setDeleteProjectError(message = '') {
+  const error = $('delete-project-error');
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+function openDeleteProjectDialog(saved) {
+  deleteProjectChoice.replaceChildren(new Option('Choose a project', ''), ...saved.projects.map(projectOption));
+  confirmDeleteProject.disabled = true;
+  setDeleteProjectError();
+  deleteProjectDialog.showModal();
+  deleteProjectChoice.focus();
+}
+
+function showBlankProject() {
+  showProject(modelId, { frames: [empty()], frameNames: [''], selected: 0, fps: 6 }, 'draw');
+}
+
+$('cancel-delete-project').addEventListener('click', () => deleteProjectDialog.close());
+deleteProjectChoice.addEventListener('change', () => {
+  confirmDeleteProject.disabled = !deleteProjectChoice.value;
+  setDeleteProjectError();
+});
+$('delete-project-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const id = deleteProjectChoice.value;
+  if (!id) return;
+  const saved = readRecentProjects();
+  const entry = saved.projects.find(project => project.id === id);
+  if (!entry) {
+    setDeleteProjectError('This project is no longer available in browser storage.');
+    renderRecentProjects(saved);
+    return;
+  }
+
+  saved.projects = saved.projects.filter(project => project.id !== id);
+  if (saved.active[entry.model] === id) delete saved.active[entry.model];
+  try {
+    // Deletion should only remove the chosen project, even if the storage budget changes.
+    localStorage.setItem(recentProjectsKey, JSON.stringify(saved));
+  } catch (_) {
+    setDeleteProjectError('The project could not be deleted. Browser storage is unavailable.');
+    return;
+  }
+
+  if (sessionProjects.get(entry.model)?.id === id) sessionProjects.delete(entry.model);
+  if (projectId === id) showBlankProject();
+  renderRecentProjects(saved);
+  deleteProjectDialog.close();
+  projectStatus('Deleted ' + entry.filename + '.');
+});
+
+const projectFile = $('project-file');
+const projectFileFormat = 'netlight-studio-project';
+const projectFileVersion = 1;
+const projectFileSizeLimit = 4_000_000;
+
+function downloadProject() {
+  const { filename, project } = currentProjectSnapshot();
+  const file = {
+    format: projectFileFormat,
+    version: projectFileVersion,
+    model: modelId,
+    filename,
+    project: { ...project, frames: encodeTimeline(project.frames) }
+  };
+  const name = filename.replace(/\.gif$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-');
+  downloadFile(new Blob([JSON.stringify(file)], { type: 'application/json' }), name + '.netlight.json');
+  projectStatus('Downloaded project JSON.');
+}
+
+function parseProjectFile(contents) {
+  let file;
+  try {
+    file = JSON.parse(contents);
+  } catch (_) {
+    throw new Error('This file does not contain valid JSON.');
+  }
+  if (file?.format !== projectFileFormat) throw new Error('Choose a Netlight Studio project JSON file.');
+  if (file.version !== projectFileVersion) throw new Error('This project file version is not supported.');
+  if (!lightModels.has(file.model)) throw new Error('This project uses an unsupported light model.');
+
+  const data = file.project;
+  if (!data || typeof file.filename !== 'string' || !file.filename.trim() ||
+      !Array.isArray(data.frames) || !Array.isArray(data.frameNames) ||
+      data.frameNames.length !== data.frames.length || data.frameNames.some(name => typeof name !== 'string') ||
+      !Number.isInteger(data.selected) || data.selected < 0 || data.selected >= data.frames.length ||
+      ![2, 4, 6, 8, 10, 12, 15, 20].includes(data.fps) || !creationModes.includes(data.mode) ||
+      !data.draft || typeof data.draft !== 'object' || Array.isArray(data.draft) ||
+      draftFields.some(field => typeof data.draft[field] !== 'string') ||
+      typeof data.response !== 'string' ||
+      (data.presetTitle !== undefined && typeof data.presetTitle !== 'string') ||
+      (data.exportedFilename !== undefined && typeof data.exportedFilename !== 'string')) {
+    throw new Error('This project file has missing or invalid project settings.');
+  }
+
+  const entry = {
+    id: createProjectId(), model: file.model, filename: file.filename, edited: Date.now(),
+    project: {
+      frames: data.frames, frameNames: data.frameNames, selected: data.selected, fps: data.fps,
+      mode: data.mode, draft: Object.fromEntries(draftFields.map(key => [key, data.draft[key]])),
+      response: data.response, presetTitle: data.presetTitle, exportedFilename: data.exportedFilename ?? file.filename
+    }
+  };
+  const project = decodeProject(entry);
+  if (!project) throw new Error('The project frames do not fit the selected light model.');
+  return { entry, project };
+}
+
+const importProjectDialog = $('import-project-dialog');
+const importProjectForm = $('import-project-form');
+
+function importProjectError(message = '') {
+  const error = $('import-project-error');
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+$('cancel-import-project').addEventListener('click', () => importProjectDialog.close());
+projectFile.addEventListener('change', () => importProjectError());
+
+importProjectForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  const file = projectFile.files[0];
+  if (!file) return;
+  if (file.size > projectFileSizeLimit) {
+    importProjectError('This project file is too large to import.');
+    return;
+  }
+
+  let contents;
+  try {
+    contents = await file.text();
+  } catch (_) {
+    importProjectError('This project file could not be read.');
+    return;
+  }
+  if (!importProjectDialog.open || projectFile.files[0] !== file) return;
+  let imported;
+  try {
+    imported = parseProjectFile(contents);
+  } catch (error) {
+    importProjectError(error.message);
+    return;
+  }
+  const { entry, project } = imported;
+  const saved = readRecentProjects();
+  saved.projects.unshift(entry);
+  saved.active[entry.model] = entry.id;
+  try {
+    if (!writeRecentProjects(saved, { evictOldest: false })) {
+      importProjectError('There is not enough space to import this project. Delete a saved project and try again.');
+      return;
+    }
+  } catch (_) {
+    importProjectError('The browser could not save this project. Check available browser storage and try again.');
+    return;
+  }
+
+  showProject(entry.model, project, project.mode);
+  sessionProjects.set(entry.model, project);
+  rememberPreferredModel();
+  renderRecentProjects(saved);
+  importProjectDialog.close();
+  projectStatus('Imported ' + entry.filename + '.');
+});
+
 recentProjects.addEventListener('change', () => {
   const id = recentProjects.value;
   recentProjects.value = '';
   if (!id) return;
   if (id === 'new') {
-    showProject(modelId, { frames: [empty()], frameNames: [''], selected: 0, fps: 6 }, 'draw');
+    showBlankProject();
     save('Started a new project.');
     return;
   }
+  if (id === 'download') {
+    downloadProject();
+    return;
+  }
+  if (id === 'import') {
+    importProjectForm.reset();
+    importProjectError();
+    importProjectDialog.showModal();
+    projectFile.focus();
+    return;
+  }
   const saved = readRecentProjects();
+  if (id === 'delete') {
+    openDeleteProjectDialog(saved);
+    return;
+  }
   const entry = saved.projects.find(item => item.id === id);
   const project = entry && decodeProject(entry);
   if (!project) {
