@@ -1600,12 +1600,24 @@ function parseProjectFile(contents) {
   return { entry, project };
 }
 
-projectFile.addEventListener('change', async () => {
+const importProjectDialog = $('import-project-dialog');
+const importProjectForm = $('import-project-form');
+
+function importProjectError(message = '') {
+  const error = $('import-project-error');
+  error.textContent = message;
+  error.hidden = !message;
+}
+
+$('cancel-import-project').addEventListener('click', () => importProjectDialog.close());
+projectFile.addEventListener('change', () => importProjectError());
+
+importProjectForm.addEventListener('submit', async event => {
+  event.preventDefault();
   const file = projectFile.files[0];
-  projectFile.value = '';
   if (!file) return;
   if (file.size > projectFileSizeLimit) {
-    projectStatus('This project file is too large to import.');
+    importProjectError('This project file is too large to import.');
     return;
   }
 
@@ -1613,14 +1625,15 @@ projectFile.addEventListener('change', async () => {
   try {
     contents = await file.text();
   } catch (_) {
-    projectStatus('This project file could not be read.');
+    importProjectError('This project file could not be read.');
     return;
   }
+  if (!importProjectDialog.open || projectFile.files[0] !== file) return;
   let imported;
   try {
     imported = parseProjectFile(contents);
   } catch (error) {
-    projectStatus(error.message);
+    importProjectError(error.message);
     return;
   }
   const { entry, project } = imported;
@@ -1629,11 +1642,11 @@ projectFile.addEventListener('change', async () => {
   saved.active[entry.model] = entry.id;
   try {
     if (!writeRecentProjects(saved, { evictOldest: false })) {
-      projectStatus('There is not enough space to import this project. Delete a saved project and try again.');
+      importProjectError('There is not enough space to import this project. Delete a saved project and try again.');
       return;
     }
   } catch (_) {
-    projectStatus('The browser could not save this project. Check available browser storage and try again.');
+    importProjectError('The browser could not save this project. Check available browser storage and try again.');
     return;
   }
 
@@ -1641,6 +1654,7 @@ projectFile.addEventListener('change', async () => {
   sessionProjects.set(entry.model, project);
   rememberPreferredModel();
   renderRecentProjects(saved);
+  importProjectDialog.close();
   projectStatus('Imported ' + entry.filename + '.');
 });
 
@@ -1658,7 +1672,10 @@ recentProjects.addEventListener('change', () => {
     return;
   }
   if (id === 'import') {
-    projectFile.click();
+    importProjectForm.reset();
+    importProjectError();
+    importProjectDialog.showModal();
+    projectFile.focus();
     return;
   }
   const saved = readRecentProjects();
