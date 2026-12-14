@@ -67,3 +67,34 @@ test('Lightwall presets and scrolling text export at 32 × 48', async ({ page })
   const scroll = await downloadGif(page, page.locator('#scroll-download'));
   expect([scroll.lsd.width, scroll.lsd.height]).toEqual([32, 48]);
 });
+
+test('a late clipboard failure does not interrupt an AI response entry', async ({ page }) => {
+  await page.route(/^https?:/, route => route.abort());
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: () => new Promise((_, reject) => {
+          window.rejectPromptCopy = () => reject(new Error('Clipboard unavailable'));
+        })
+      }
+    });
+  });
+  await page.goto(editorUrl);
+  await page.locator('#net-model').selectOption('H70BC');
+  await page.getByRole('textbox', { name: 'What should appear and how should it move?' }).fill('Corner markers');
+  await page.getByRole('button', { name: 'Copy AI prompt', exact: true }).click();
+
+  const reply = page.getByLabel('AI response JSON');
+  const json = JSON.stringify({
+    palette: { A: '#ff0000' }, background: [], frames: [[[19, 20, 'A']], []]
+  });
+  await reply.fill(json.slice(0, -2));
+  await page.evaluate(() => window.rejectPromptCopy());
+  await expect(page.locator('#built-prompt')).toBeVisible();
+  await expect(reply).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText(json.slice(-2));
+  await expect(reply).toHaveValue(json);
+  await page.getByRole('button', { name: 'Check response' }).click();
+  await expect(page.locator('#import-feedback')).toContainText('invalid run');
+});
