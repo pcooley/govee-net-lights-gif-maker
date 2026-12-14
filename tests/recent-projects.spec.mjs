@@ -135,19 +135,31 @@ test('shares an editable project across browser contexts', async ({ page, browse
   try {
     const target = await receiver.newPage();
     await target.goto(editorUrl);
-    const input = target.locator('#project-file');
+    const dialog = target.getByRole('dialog', { name: 'Import project JSON' });
+    const input = dialog.getByLabel('Project JSON file');
+    const submit = dialog.getByRole('button', { name: 'Import project', exact: true });
+    const openImport = () => target.getByLabel('Recent projects').selectOption('import');
+    const importFile = async file => {
+      await openImport();
+      await input.setInputFiles(file);
+      await submit.click();
+    };
     const status = target.locator('#project-status');
+    await openImport();
+    await expect(dialog).toBeVisible();
     const picker = target.waitForEvent('filechooser');
-    await target.getByLabel('Recent projects').selectOption('import');
+    await input.click();
     await (await picker).setFiles([]);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
     await expect(target.getByLabel('Net light model')).toHaveValue('H6811');
 
-    await input.setInputFiles(file);
+    await importFile(file);
     await expect(status).toContainText('Imported');
     await expect(target.getByLabel('Net light model')).toHaveValue('H6810');
     await expect(target.locator('#frame-count')).toHaveText('2 frames');
     await expect(target.locator('#speed')).toHaveValue('4');
-    await input.setInputFiles(file);
+    await importFile(file);
     await expect(target.locator('#recent-projects optgroup[label="Saved projects"] option')).toHaveCount(2);
     await target.reload();
     await expect(target.locator('#frame-count')).toHaveText('2 frames');
@@ -156,15 +168,16 @@ test('shares an editable project across browser contexts', async ({ page, browse
 
     const readSaved = () => target.evaluate(key => localStorage.getItem(key), storageKey);
     const before = await readSaved();
-    await input.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{') });
-    await expect(status).toContainText('does not contain valid JSON');
+    await importFile({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{') });
+    await expect(dialog.getByRole('alert')).toContainText('does not contain valid JSON');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
     expect(await readSaved()).toBe(before);
 
     await target.evaluate(() => {
       Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };
     });
-    await input.setInputFiles(file);
-    await expect(status).toContainText('could not save this project');
+    await importFile(file);
+    await expect(dialog.getByRole('alert')).toContainText('could not save this project');
     expect(await readSaved()).toBe(before);
     await expect(target.locator('#frame-count')).toHaveText('3 frames');
   } finally {
