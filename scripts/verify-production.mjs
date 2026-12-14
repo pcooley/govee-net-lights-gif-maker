@@ -30,7 +30,7 @@ try {
   if (!assets.includes('studio.js') || !assets.includes('studio.css')) {
     throw new Error('The expected release is missing the editor script or stylesheet');
   }
-  await Promise.all(assets.map(compareAsset));
+  await Promise.all(assets.map(path => compareAsset(path)));
   console.log('Verified the release marker, homepage, and ' + assets.length + ' JavaScript and CSS assets.');
 } catch (error) {
   console.error(error.message);
