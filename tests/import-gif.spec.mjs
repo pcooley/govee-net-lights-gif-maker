@@ -218,3 +218,31 @@ test('diagnoses the malformed Gemini snowman frame boundary and imports the corr
   await replace.click();
   await expect(count).toHaveText('8 frames');
 });
+
+test('plans the snowman story in seconds and retains hidden scenes', async ({ page }) => {
+  const field = key => page.locator('[data-story="' + key + '"]');
+  await field('priority').selectOption('auto');
+  await field('parts').selectOption('3');
+  await page.locator('#beats > summary').click();
+  await field('text0').fill('Tip hat');
+  await field('text2').fill('Fox sniffs');
+  await field('text4').fill('Wave and exit');
+  await field('parts').selectOption('1');
+  await field('parts').selectOption('3');
+  await field('move1').selectOption('Pan');
+  await field('move3').selectOption('Cut');
+  await field('timing').selectOption('Custom');
+  for (const [i, seconds] of [3,2,4,0,4,2].entries()) {
+    if (seconds) await field('time' + i).fill(String(seconds));
+  }
+  await page.evaluate(() => { window.open = () => null; });
+  for (const id of ['copy-animation','create-chatgpt']) {
+    await page.locator('#' + id).click();
+    const prompt = await page.locator('#built-prompt').inputValue();
+    for (const text of ['1–18','19–30','31–54','55–78','79–90','Wave and exit']) expect(prompt).toContain(text);
+  }
+  await page.reload();
+  await expect(page.locator('#advanced')).not.toHaveAttribute('open', '');
+  await expect(field('text4')).toHaveValue('Wave and exit');
+  await expect(page.locator('#beat-preview')).toContainText('Total 15 s');
+});
