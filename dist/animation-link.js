@@ -92,7 +92,7 @@ function setupAnimationLinks() {
   async function openLink() {
     const hash = location.hash;
     if (!hash.startsWith('#animation=')) return;
-    history.replaceState(history.state, '', location.pathname + location.search);
+    window.history.replaceState(window.history.state, '', location.pathname + location.search);
     const request = ++generation;
     pause();
     linked = null;
