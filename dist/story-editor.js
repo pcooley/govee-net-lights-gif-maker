@@ -23,8 +23,33 @@ const storyEditor = (() => {
     const options = { parts: +d.parts, seconds: +d.seconds, priority: d.priority,
       count: +d.count, rate: 6, transitions: [d.move1, d.move3], loop: d.loop,
       custom: d.timing === 'Custom', times: Array.from({length: 6}, (_, i) => +d['time' + i]) };
+    const tips = {
+      'Director’s choice': 'Let the AI choose the framing.', Fixed: 'Stay in one spot.', Pan: 'Slide across the view.',
+      Follow: 'Keep a moving subject in view.', 'Zoom in': 'Move closer.', 'Zoom out': 'Reveal the surroundings.',
+      Parallax: 'Move near trees faster than distant hills.', Tilt: 'Look up or down.',
+      Rotate: 'On ' + gridLabel() + ' prefer small subject turns. Whole-scene rotation can crop the edges.'
+    };
+    get('camera-tip').textContent = tips[d.camera];
+    const modifiers = { Pan: ['pan','pace','travel'], Tilt: ['tilt'], Rotate: ['subject','spin','angle'] };
+    for (const name of Object.keys(modifiers)) get(name.toLowerCase() + '-options').hidden = d.camera !== name;
+    Array.from(fields.loop.options).find(option => option.value === 'Reverse').disabled = options.custom;
+    fields.timing.disabled = d.loop === 'Reverse';
+    get('loop-hint').textContent = d.loop === 'Reverse' ? 'Reverse uses automatic timing and retraces the action.' :
+      options.custom ? 'Choose automatic timing to enable reverse.' : 'Return pan moves back to the opening. Seamless continues directly.';
     const plan = storyPlan(options);
-    let overridden = d.priority !== 'auto';
+    const effects = ['anticipate','ease','react','secondary','weather','stretch','shake','slow','freeze'];
+    const camera = [d.camera, ...(modifiers[d.camera] || []).map(key => d[key])].join(' ');
+    plan.notes = [
+      'Scene camera: ' + camera + (d.camera === 'Rotate' ? ' degrees' : '') + '. Boundary instructions take precedence only in their assigned ranges.',
+      'Personality: ' + d.style + '. ' + effects.map(key => fields[key].parentNode.firstChild.textContent.split(' · ')[0] + ': ' + d[key]).join(', '),
+      'All effects fit inside assigned frames at one speed. During holds keep everything still. For parallax only, nearby objects travel faster.',
+    ];
+    if (d.loop === 'Reverse' && !plan.error) {
+      const apex = plan.segments.at(-1).first - 1;
+      plan.notes.push('Reverse by replaying frames ' + (apex - 1) + ' down to 2' +
+        (plan.total % 2 ? ', first holding the apex for one extra frame.' : '. Do not duplicate endpoints.'));
+    }
+    let overridden = ['camera','style',...effects].some(key => d[key] !== defaults[key]) || d.priority !== 'auto';
     const auto = storyPlan({ ...options, custom: false });
     const names = [[], ['Single scene'], ['Setup','Reaction'], ['Beginning','Event','Payoff']][options.parts];
     overridden ||= options.custom || d.loop !== 'Auto' || options.transitions.slice(0, options.parts - 1).some(x => x !== 'Auto');

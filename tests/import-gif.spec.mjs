@@ -246,3 +246,23 @@ test('plans the snowman story in seconds and retains hidden scenes', async ({ pa
   await expect(field('text4')).toHaveValue('Wave and exit');
   await expect(page.locator('#beat-preview')).toContainText('Total 15 s');
 });
+
+test('camera instructions ignore dormant choices and reverse within budget', async ({ page }) => {
+  const field = key => page.locator('[data-story="' + key + '"]');
+  await page.locator('#camera > summary').click();
+  await field('camera').selectOption('Pan');
+  await field('pan').selectOption('Right');
+  await field('camera').selectOption('Fixed');
+  await expect(field('pan')).toBeHidden();
+  await page.locator('#beats > summary').click();
+  await field('loop').selectOption('Reverse');
+  for (const n of [60,61]) {
+    await field('count').fill(String(n));
+    await page.locator('#copy-animation').click();
+    const prompt = await page.locator('#built-prompt').inputValue();
+    expect(prompt).toContain('Scene camera: Fixed');
+    expect(prompt).not.toContain('Pan Right');
+    expect(prompt).toContain('32–' + n);
+    expect(prompt.includes('holding the apex')).toBe(n === 61);
+  }
+});

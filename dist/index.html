@@ -216,7 +216,7 @@
                     <label>Seconds<input type="number" data-story="time0" min="0" max="60" step="any"></label>
                   </div>
                   <div id="slot1">
-                    <label>Transition 1<select data-story="move1"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option></select></label>
+                    <label>Transition 1<select data-story="move1"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option><option>Pan left</option><option>Pan right</option><option>Fade</option><option>Match cut</option><option>Pixel dissolve</option><option>Zoom</option><option>Rotate</option></select></label>
                     <label>Seconds<input type="number" data-story="time1" min="0" max="60" step="any"></label>
                   </div>
                   <div id="slot2">
@@ -224,7 +224,7 @@
                     <label>Seconds<input type="number" data-story="time2" min="0" max="60" step="any"></label>
                   </div>
                   <div id="slot3">
-                    <label>Transition 2<select data-story="move3"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option></select></label>
+                    <label>Transition 2<select data-story="move3"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option><option>Pan left</option><option>Pan right</option><option>Fade</option><option>Match cut</option><option>Pixel dissolve</option><option>Zoom</option><option>Rotate</option></select></label>
                     <label>Seconds<input type="number" data-story="time3" min="0" max="60" step="any"></label>
                   </div>
                   <div id="slot4">
@@ -232,11 +232,29 @@
                     <label>Seconds<input type="number" data-story="time4" min="0" max="60" step="any"></label>
                   </div>
                   <div id="slot5">
-                    <label>Loop return<select data-story="loop"><option>Auto</option><option>Seamless</option><option>Return pan</option></select></label>
+                    <label>Loop return<select data-story="loop"><option>Auto</option><option>Seamless</option><option>Return pan</option><option>Continuous journey</option><option>Reverse</option><option>Pause and repeat</option><option>Fade and restart</option></select></label><p id="loop-hint"></p>
                     <label>Seconds<input type="number" data-story="time5" min="0" max="60" step="any"></label>
                   </div>
                   <button type="button" class="button compact" id="arrange">Auto-arrange timing</button>
                   <p id="beat-preview" style="white-space:pre-line"></p>
+                </details>
+                <details id="camera"><summary>Camera &amp; animation</summary>
+                  <label>Camera during scenes<select data-story="camera"><option>Director’s choice</option><option>Fixed</option><option>Pan</option><option>Follow</option><option>Zoom in</option><option>Zoom out</option><option>Parallax</option><option>Tilt</option><option>Rotate</option></select></label>
+                  <p id="camera-tip"></p>
+                  <div id="pan-options"><label>Direction<select data-story="pan"><option>Auto</option><option>Left</option><option>Right</option></select></label><label>Speed<select data-story="pace"><option>Natural</option><option>Gentle</option><option>Fast</option></select></label><label>Distance<select data-story="travel"><option>Medium</option><option>Small</option><option>Large</option></select></label></div>
+                  <div id="tilt-options"><label>Vertical direction<select data-story="tilt"><option>Up</option><option>Down</option></select></label></div>
+                  <div id="rotate-options"><label>Rotate<select data-story="subject"><option>Object</option><option>Character</option><option>Whole scene</option></select></label><label>Spin<select data-story="spin"><option>Clockwise</option><option>Counterclockwise</option></select></label><label>Degrees<select data-story="angle"><option>45</option><option>90</option><option>180</option><option>360</option></select></label></div>
+                  <label>Personality<select data-story="style"><option>Playful</option><option>Cozy</option><option>Cinematic</option><option>Energetic</option><option>Magical</option><option>Retro arcade</option><option>Natural</option></select></label>
+                  <label>Anticipation · Bend before a jump<select data-story="anticipate"><option>On</option><option>Off</option></select></label>
+                  <label>Ease · Start and stop smoothly<select data-story="ease"><option>On</option><option>Off</option></select></label>
+                  <label>Reaction · Pause for a smile<select data-story="react"><option>On</option><option>Off</option></select></label>
+                  <label>Secondary motion · Bounce a scarf<select data-story="secondary"><option>On</option><option>Off</option></select></label>
+                  <label>Environment · Drift clouds<select data-story="weather"><option>On</option><option>Off</option></select></label>
+                  <label>Squash and stretch · Compress on landing<select data-story="stretch"><option>Auto</option><option>On</option><option>Off</option></select></label>
+                  <label>Shake · Emphasize impact<select data-story="shake"><option>Off</option><option>On</option></select></label>
+                  <label>Slow motion · Linger on action<select data-story="slow"><option>Off</option><option>On</option></select></label>
+                  <label>Freeze frame · Hold a pose<select data-story="freeze"><option>Off</option><option>On</option></select></label>
+                  <p>Set transitions and the loop in Storyboard &amp; timing. Effects share the existing time.</p>
                 </details>
                 <details id="technical"><summary>Technical settings</summary>
                   <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="frames">Frame priority</option></select></label>
