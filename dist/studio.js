@@ -952,22 +952,16 @@ async function copyChatPrompt(frameCount, copyButton, plan) {
 
   const sourceModel = modelId;
   const built = $('built-prompt');
-  const useLink = copyButton.id === 'create-chatgpt';
-  const base = useLink && location.protocol === 'https:' ? location.origin + '/' : '';
   requestedStory = plan;
-  built.value = chatArtPrompt(description, frameCount, fps, base, plan);
+  built.value = chatArtPrompt(description, frameCount, fps, '', plan);
   $('run-prompt-step').hidden = false;
   $('import-prompt-step').hidden = false;
 
   try {
-    const clipboardWrite = navigator.clipboard.writeText(built.value);
-    if (useLink) window.open('https://chatgpt.com/', '_blank', 'noopener,noreferrer');
-    await clipboardWrite;
+    await navigator.clipboard.writeText(built.value);
     if (sourceModel !== modelId) return;
-    built.hidden = !useLink;
-    promptFeedback('copy-feedback', useLink
-      ? 'Prompt copied. Paste and send it in ChatGPT. If no tab opened, use the ChatGPT link below. Anyone with the resulting link can view the animation.'
-      : 'Prompt copied. Run it in your AI chat, then paste the response below.');
+    built.hidden = true;
+    promptFeedback('copy-feedback', 'Prompt copied. Paste it into your AI chat and send it. Then paste the JSON response below.');
   } catch (_) {
     if (sourceModel !== modelId) return;
     built.hidden = false;
@@ -983,12 +977,10 @@ async function copyChatPrompt(frameCount, copyButton, plan) {
 }
 
 $('copy-art').addEventListener('click', event => copyChatPrompt(1, event.currentTarget));
-for (const id of ['copy-animation', 'create-chatgpt']) {
-  $(id).addEventListener('click', event => {
-    const plan = storyEditor.update(true);
-    if (!plan.error) copyChatPrompt(plan.total, event.currentTarget, plan);
-  });
-}
+$('copy-animation').addEventListener('click', event => {
+  const plan = storyEditor.update(true);
+  if (!plan.error) copyChatPrompt(plan.total, event.currentTarget, plan);
+});
 
 let checkedFrames = null;
 const artData = $('art-data');
