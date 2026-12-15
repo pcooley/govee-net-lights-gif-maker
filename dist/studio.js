@@ -949,15 +949,21 @@ async function copyChatPrompt(frameCount, copyButton) {
 
   const sourceModel = modelId;
   const built = $('built-prompt');
-  built.value = chatArtPrompt(description, frameCount, fps);
+  const useLink = copyButton.id === 'create-chatgpt';
+  const base = useLink && location.protocol === 'https:' ? location.origin + '/' : '';
+  built.value = chatArtPrompt(description, frameCount, fps, base);
   $('run-prompt-step').hidden = false;
   $('import-prompt-step').hidden = false;
 
   try {
-    await navigator.clipboard.writeText(built.value);
+    const clipboardWrite = navigator.clipboard.writeText(built.value);
+    if (useLink) window.open('https://chatgpt.com/', '_blank', 'noopener,noreferrer');
+    await clipboardWrite;
     if (sourceModel !== modelId) return;
-    built.hidden = true;
-    promptFeedback('copy-feedback', 'Prompt copied. Run it in your AI chat, then paste the response below.');
+    built.hidden = !useLink;
+    promptFeedback('copy-feedback', useLink
+      ? 'Prompt copied. Paste and send it in ChatGPT. If no tab opened, use the ChatGPT link below. Anyone with the resulting link can view the animation.'
+      : 'Prompt copied. Run it in your AI chat, then paste the response below.');
   } catch (_) {
     if (sourceModel !== modelId) return;
     built.hidden = false;
@@ -973,10 +979,12 @@ async function copyChatPrompt(frameCount, copyButton) {
 }
 
 $('copy-art').addEventListener('click', event => copyChatPrompt(1, event.currentTarget));
-$('copy-animation').addEventListener('click', event => {
-  const count = $('chat-frames');
-  if (count.reportValidity()) copyChatPrompt(count.valueAsNumber, event.currentTarget);
-});
+for (const id of ['copy-animation', 'create-chatgpt']) {
+  $(id).addEventListener('click', event => {
+    const count = $('chat-frames');
+    if (count.reportValidity()) copyChatPrompt(count.valueAsNumber, event.currentTarget);
+  });
+}
 
 let checkedFrames = null;
 const artData = $('art-data');
@@ -1640,17 +1648,20 @@ importProjectForm.addEventListener('submit', async event => {
     importProjectError(error.message);
     return;
   }
-  const { entry, project } = imported;
+  if (saveImportedProject(imported, importProjectError)) importProjectDialog.close();
+});
+
+function saveImportedProject({ entry, project }, reportError) {
   const saved = readRecentProjects();
   saved.projects.unshift(entry);
   saved.active[entry.model] = entry.id;
   try {
     if (!writeRecentProjects(saved, { evictOldest: false })) {
-      importProjectError('There is not enough space to import this project. Delete a saved project and try again.');
+      reportError('There is not enough space to import this project. Delete a saved project and try again.');
       return;
     }
   } catch (_) {
-    importProjectError('The browser could not save this project. Check available browser storage and try again.');
+    reportError('The browser could not save this project. Check available browser storage and try again.');
     return;
   }
 
@@ -1658,9 +1669,9 @@ importProjectForm.addEventListener('submit', async event => {
   sessionProjects.set(entry.model, project);
   rememberPreferredModel();
   renderRecentProjects(saved);
-  importProjectDialog.close();
   projectStatus('Imported ' + entry.filename + '.');
-});
+  return true;
+}
 
 recentProjects.addEventListener('change', () => {
   const id = recentProjects.value;
