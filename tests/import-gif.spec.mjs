@@ -235,12 +235,13 @@ test('plans the snowman story in seconds and retains hidden scenes', async ({ pa
   for (const [i, seconds] of [3,2,4,0,4,2].entries()) {
     if (seconds) await field('time' + i).fill(String(seconds));
   }
-  await page.evaluate(() => { window.open = () => null; });
-  for (const id of ['copy-animation','create-chatgpt']) {
-    await page.locator('#' + id).click();
-    const prompt = await page.locator('#built-prompt').inputValue();
-    for (const text of ['1–18','19–30','31–54','55–78','79–90','Wave and exit']) expect(prompt).toContain(text);
-  }
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('#copy-animation').click();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  for (const text of ['1–18','19–30','31–54','55–78','79–90','Wave and exit']) expect(prompt).toContain(text);
+  await checkResponse(page, JSON.stringify({ ...animation, frames: animation.frames.concat(animation.frames.slice(0,30)) }));
+  await page.locator('#replace-art').click();
+  await expect(page.locator('#frame-count')).toHaveText('90 frames');
   await page.reload();
   await expect(page.locator('#advanced')).not.toHaveAttribute('open', '');
   await expect(field('text4')).toHaveValue('Wave and exit');
@@ -351,4 +352,28 @@ test('beginner path and keyboard disclosure work at 320px and desktop', async ({
   await page.locator('#art-prompt').fill('Twinkling lights');
   await page.locator('#copy-animation').click();
   await expect(page.locator('#built-prompt')).toHaveValue(/32 × 48/);
+});
+
+test('manual copy stays in Studio and selects the prompt when clipboard access fails', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('popup', () => errors.push('Unexpected popup'));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw Error('Denied'); } } });
+  });
+  for (const width of [320,1280]) {
+    await page.setViewportSize({width, height:800});
+    await page.reload();
+    await expect(page.locator('#create-chatgpt')).toHaveCount(0);
+    await page.locator('#advanced > summary').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#copy-animation')).toBeFocused();
+    await page.keyboard.press('Enter');
+    const manual = page.locator('#built-prompt');
+    await expect(manual).toBeVisible();
+    await expect(manual).toBeFocused();
+    expect(await manual.evaluate(el => el.selectionStart === 0 && el.selectionEnd === el.value.length && !!el.value)).toBe(true);
+    await expect(page.getByRole('link', {name:'ChatGPT', exact:true})).toHaveAttribute('href','https://chatgpt.com/');
+  }
+  expect(errors).toEqual([]);
 });
