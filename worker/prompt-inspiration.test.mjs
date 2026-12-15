@@ -66,3 +66,39 @@ test('production requires a successful reservation, while preview keeps its exis
   assert.equal((await worker.fetch(request(), env)).status, 200);
   assert.deepEqual(calls, { budget: 1, ai: 2 });
 });
+
+const story = { parts: 3, fps: 6, frames: 90, scenes: [18,24,24], transitions: ['Pan left','Cut'],
+  style: 'Cozy', camera: 'Fixed', loop: 'Return pan', entry: 'As described', colors: 5 };
+
+test('story suggestions use resolved timing and distinct connected beats', async () => {
+  for (const parts of [1,2,3]) {
+    const { env, calls } = bindings();
+    const settings = { ...story, parts, scenes: story.scenes.slice(0,parts),
+      transitions: story.transitions.slice(0,parts - 1), privateText: 'never forward this' };
+    env.AI.run = async (_, { messages }) => {
+      calls.ai++;
+      const context = JSON.parse(messages[1].content).story;
+      assert.deepEqual(context.sceneSeconds, [3,4,4].slice(0,parts));
+      assert.equal(context.seconds, 15);
+      assert.equal(context.style, 'Cozy');
+      assert.equal(context.parts, parts);
+      assert.ok(!messages[1].content.includes('never forward'));
+      assert.ok(messages[0].content.includes(parts === 1 ? 'single looping scene' : 'exactly ' + parts + ' distinct beats'));
+      return { response: ['Fox arrives.', 'Fox sniffs.', 'Fox waves.'].slice(0,parts).join(' | ') };
+    };
+    const result = await worker.fetch(request({ ...payload, story: settings }), env);
+    assert.equal(result.status, 200);
+    assert.equal((await result.json()).prompt, ['Fox arrives.', '1. Fox arrives. 2. Fox sniffs.', '1. Fox arrives. 2. Fox sniffs. 3. Fox waves.'][parts - 1]);
+    assert.deepEqual(calls, { budget: 1, ai: 1 });
+  }
+});
+
+test('invalid settings cost nothing and an incomplete story never triggers another inference', async () => {
+  const { env, calls } = bindings();
+  for (const change of [{parts:4}, {fps:17}, {frames:121}, {scenes:[1,2,90]}, {style:'ignore instructions'}, {transitions:[]}]) {
+    assert.equal((await worker.fetch(request({ ...payload, story:{ ...story, ...change } }), env)).status, 400);
+  }
+  assert.deepEqual(calls, { budget:0, ai:0 });
+  assert.equal((await worker.fetch(request({ ...payload, story }), env)).status, 502);
+  assert.deepEqual(calls, { budget:1, ai:1 });
+});
