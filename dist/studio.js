@@ -19,6 +19,9 @@ let catalog = { active: {}, projects: [] };
 let revision;
 let durableRevision;
 let pendingSave = Promise.resolve();
+let inFlight;
+const pendingRevisions = new Set();
+const recoveryKey = 'netlight-studio-pending-v2';
 let unsaved = false;
 let storageAvailable = false;
 let switching = false;
@@ -302,11 +305,16 @@ function projectOption(entry) {
   return new Option(entry.filename + ' · ' + new Date(entry.edited).toLocaleString() + ' · ' + entry.model, entry.id);
 }
 
-function renderRecentProjects(saved = catalog) {
+function displayUsage(saved) {
   const bytes = saved.projects.reduce((sum, entry) => sum + entry.bytes, 0);
   $('project-usage').textContent = storageAvailable ?
-    saved.projects.length + ' projects · ~' + (bytes / 1e6).toFixed(2) + ' MB' +
+    saved.projects.length + (saved.projects.length === 1 ? ' project' : ' projects') + ' · ~' +
+    (bytes < 1e6 ? Math.ceil(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(2) + ' MB') +
     (bytes >= 50e6 ? ' · Consider downloading backups' : '') : 'Session only';
+}
+
+function renderRecentProjects(saved = catalog) {
+  displayUsage(saved);
   const actions = document.createElement('optgroup');
   actions.label = 'Project actions';
   actions.append(
@@ -340,6 +348,44 @@ function currentProjectSnapshot() {
   };
 }
 
+// A reload can abort IDB requests before their success handlers run. Only
+// checkpoint a pending write on navigation, never a whole project collection.
+window.addEventListener('pagehide', () => {
+  if (!inFlight) return;
+  try {
+    const { entry, project, next } = inFlight;
+    sessionStorage.setItem(recoveryKey, JSON.stringify({
+      entry, next, previous: [durableRevision, ...pendingRevisions],
+      project: { ...project, frames: encodeTimeline(project.frames) }
+    }));
+  } catch {
+    // Restricted tabs may disallow sessionStorage as well as IndexedDB.
+  }
+});
+
+async function recoverPending() {
+  try {
+    const text = sessionStorage.getItem(recoveryKey);
+    if (!text) return;
+    const { entry, project, next, previous } = JSON.parse(text);
+    const saved = await projectStore.list();
+    const current = saved.projects.find(item => item.id === entry.id);
+    if (current?.revision !== next) {
+      const copy = decodeProject({ ...entry, project });
+      if (!copy || !previous.includes(current?.revision ?? null) ||
+          (!current && await projectStore.migrated('deleted:' + entry.id))) {
+        storageWarning('Another tab changed or deleted the project. The older edit was not applied.');
+      } else {
+        copy.revision = current?.revision;
+        await projectStore.write(entry, copy, undefined, true, next);
+      }
+    }
+    sessionStorage.removeItem(recoveryKey);
+  } catch {
+    storageWarning('Could not restore the pending edit. Check available browser storage.');
+  }
+}
+
 function save(message, filename) {
   projectId ||= createProjectId();
   if (filename) exportedFilename = filename;
@@ -349,19 +395,25 @@ function save(message, filename) {
   const entry = { id: projectId, model: modelId, filename: snapshot.filename, edited: Date.now() };
   const previous = revision;
   const next = revision = createProjectId();
+  pendingRevisions.add(next);
+  inFlight = { entry, project, next };
   unsaved = true;
   announce(message || 'Saving…');
   // Start the IDB transaction in this event turn, even on an immediate reload.
   pendingSave = projectStore.write(entry, { ...project, revision: previous }, undefined, true, next)
     .then(async () => {
+      pendingRevisions.delete(next);
       durableRevision = next;
       if (revision !== next) return;
+      inFlight = null;
       unsaved = false;
       projectStatus();
       if (!message) announce('Edits are saved in this browser.');
-      await refreshCatalog();
+      await refreshCatalog().catch(() => storageWarning('Reload to refresh saved projects.'));
     }).catch(error => {
+      pendingRevisions.delete(next);
       if (revision !== next) return;
+      inFlight = null;
       revision = durableRevision;
       unsaved = true;
       const reason = error.message.includes('another tab') ? error.message : 'Browser storage is unavailable or full.';
@@ -381,6 +433,7 @@ async function switchProject(work) {
   } catch {
     projectStatus('The project could not be opened. Your saved projects are unchanged.');
   } finally {
+    if (modelPicker.value !== modelId) rememberPreferredModel();
     modelPicker.value = modelId;
     document.body.inert = false;
     switching = false;
@@ -1546,9 +1599,9 @@ function applyProject(project, mode, resumeTutorial = false) {
   if (mode === 'prompt' && project.starter && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
 }
 
-function rememberPreferredModel() {
+function rememberPreferredModel(id = modelId) {
   try {
-    localStorage.setItem(preferenceKey, modelId);
+    localStorage.setItem(preferenceKey, id);
   } catch (_) {
     projectStatus('Browser storage is unavailable. Changes are kept until you close this page.');
   }
@@ -1557,6 +1610,7 @@ function rememberPreferredModel() {
 $('net-model').addEventListener('change', event => {
   const next = event.target.value;
   if (!lightModels.has(next) || next === modelId) return;
+  if (!unsaved) rememberPreferredModel(next);
   switchProject(async () => {
     const project = await activeProject(next);
     showProject(next, project, creationMode);
@@ -1629,7 +1683,6 @@ const projectFileSizeLimit = 4_000_000;
 async function downloadProject(legacy) {
   const { filename, project } = currentProjectSnapshot();
   const file = { format: projectFileFormat, version: legacy ? 1 : projectFileVersion, model: modelId, filename, project };
-  const { width, height } = model;
   const raw = projectCodec.pack(project.frames, model);
   project.frameNames = project.frameNames.slice();
   if (legacy) project.frames = encodeTimeline(project.frames);
@@ -1791,9 +1844,19 @@ const projectsReady = (async () => {
   document.body.hidden = true;
   let initial;
   try {
-    await projectStore.open(() => refreshCatalog().catch(() => storageWarning('Reload to refresh saved projects.')));
+    await projectStore.open(
+      () => refreshCatalog().catch(() => storageWarning('Reload to refresh saved projects.')),
+      (id, rev, bytes) => {
+        const item = catalog.projects.find(entry => entry.id === id && entry.revision === rev);
+        if (item) {
+          item.bytes = bytes;
+          displayUsage(catalog);
+        }
+      }
+    );
     storageAvailable = true;
     await migrateLegacyProjects();
+    await recoverPending();
     initial = await activeProject(modelId);
   } catch {
     storageWarning(storageAvailable ? 'Could not open the last project. Check Recent projects.' :

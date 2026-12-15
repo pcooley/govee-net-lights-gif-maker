@@ -9,7 +9,9 @@ const projectStore = (() => {
   let db;
   let channel;
 
-  function open(onChange) {
+  let compressed;
+  function open(onChange, onCompressed) {
+    compressed = onCompressed;
     return new Promise((resolve, reject) => {
       const request = indexedDB.open('netlight-studio', 1);
       request.onupgradeneeded = () => {
@@ -102,16 +104,17 @@ const projectStore = (() => {
       try {
         const animation = await projectCodec.compress(raw);
         if (animation === raw) return;
-        await transaction(['projects','payloads'], 'readwrite', table => {
+        const size = await transaction(['projects','payloads'], 'readwrite', (table, done) => {
           table('projects').get(id).onsuccess = e => {
             const meta = e.target.result;
             if (meta?.revision !== revision) return;
             meta.bytes += animation.data.length - raw.data.length;
             table('projects').put(meta, id);
             table('payloads').put({ draft, animation }, id);
+            done(meta.bytes);
           };
         });
-        channel?.postMessage(id);
+        if (size) compressed?.(id, revision, size);
       } catch {
         // The uncompressed snapshot is already durable.
       }
@@ -156,6 +159,11 @@ const projectStore = (() => {
           done(meta);
         };
       }
+      if (!previous) {
+        settings.get('deleted:' + id).onsuccess = e => {
+          if (e.target.result && !migrationKey) return fail(Error('Project deleted in another tab.'));
+        };
+      }
       if (migrationKey) settings.get(migrationKey).onsuccess = e => { if (!e.target.result) insert(); };
       else insert();
     });
@@ -171,6 +179,7 @@ const projectStore = (() => {
     await transaction(stores, 'readwrite', (table, done, fail) => {
       table('projects').get(id).onsuccess = e => {
         if (e.target.result?.revision !== revision) return fail(Error('Project changed in another tab'));
+        table('settings').put(true, 'deleted:' + id);
         table('projects').delete(id);
         table('payloads').delete(id);
         active(table, model, id, true);

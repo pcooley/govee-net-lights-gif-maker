@@ -43,3 +43,13 @@ The editor exports native-size GIFs for the following profiles. Physical playbac
 ## License
 
 [MIT](LICENSE)
+
+### Browser projects and backups
+
+Recent projects belong to this browser profile and site. Use **Download project JSON** to back up a project or move it to another browser. Choose **Download legacy JSON (v1)** for older Studio versions. The import menu accepts both versions. Project files include drafts and pasted AI responses, so review them before sharing.
+
+Studio saves projects individually in IndexedDB and estimates their combined size in the footer, including draft text but excluding database overhead and old backups. The 50 MB reminder never deletes projects. **Request persistent storage** asks the browser to protect site data from automatic eviction. It cannot protect against clearing site data or losing the device. If saving fails, download the current project before leaving.
+
+The first visit copies valid legacy browser projects and verifies each copy before recording its migration marker. Original localStorage data stays untouched for rollback throughout this release series. Older builds only see their previous snapshots. New edits and deletions apply to IndexedDB. Close old Studio tabs before migrating. A pending edit during reload may temporarily use sessionStorage in that tab.
+
+Project file v2 stores the timeline in the frames field as codec v1. Color zero means off. Each frame starts on a byte boundary. Palette indexes use the high nibble first with zero padding, or one byte for up to 256 values. Larger palettes use RGB24. Background compaction compares raw bytes, gzip and gzip of bytewise differences (XOR with the preceding frame, first frame unchanged). Browsers without native compression write raw frames. Compressed files require gzip decompression support. AI prompt and response formats remain independent.

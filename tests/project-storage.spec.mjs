@@ -125,3 +125,39 @@ test('v1 and v2 downloadable projects preserve rapid edits and can both be impor
   }
   expect((await list(page)).projects).toHaveLength(3);
 });
+
+test('reload recovers a pending edit even if the last database write never completed', async ({page}) => {
+  await page.goto(url);
+  await ready(page);
+  await page.evaluate(() => {
+    projectStore.write = () => new Promise(() => {});
+  });
+  await page.locator('#art-prompt').fill('Recover my latest draft');
+  await page.reload();
+  await expect(page.locator('#art-prompt')).toHaveValue('Recover my latest draft');
+  expect((await list(page)).projects).toHaveLength(1);
+  await page.reload();
+  expect((await list(page)).projects).toHaveLength(1);
+  expect(await page.evaluate(() => sessionStorage.getItem(recoveryKey))).toBeNull();
+});
+
+test('failed autosave keeps the last good record and lets the user export', async ({page}) => {
+  await page.goto(url);
+  await page.locator('#art-prompt').fill('Saved');
+  const before = (await list(page)).projects[0];
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(...args) {
+      if (this.name === 'payloads') return this.transaction.abort();
+      return put.apply(this, args);
+    };
+  });
+  await page.locator('#art-prompt').fill('Recoverable');
+  await expect(page.locator('#project-status')).toContainText('Unsaved edits');
+  await expect(page.locator('#art-prompt')).toHaveValue('Recoverable');
+  expect(await page.evaluate(async id => (await projectStore.read(id)).draft['art-prompt'], before.id)).toBe('Saved');
+  const pending = page.waitForEvent('download');
+  await page.locator('#recent-projects').selectOption('download');
+  const file = JSON.parse(await readFile(await (await pending).path(),'utf8'));
+  expect(file.project.draft['art-prompt']).toBe('Recoverable');
+});
