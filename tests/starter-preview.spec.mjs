@@ -52,3 +52,49 @@ test('offers manual playback for visitors who prefer reduced motion', async ({ p
   await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('phone choices, hints and sample state survive navigation without changing work', async ({ page }) => {
+  await page.setViewportSize({width:320,height:568});
+  const sideEffects = [];
+  page.on('request', request => { if (request.url().includes('/api/')) sideEffects.push(request.url()); });
+  page.on('download', () => sideEffects.push('download'));
+  await page.goto(editorUrl);
+  const sample = page.locator('#sample-label');
+  await expect(sample).toBeVisible();
+  const choices = page.locator('#creation-choices button');
+  await expect(choices).toHaveCount(4);
+  for (const button of await choices.all()) {
+    await expect(button).toBeInViewport({ratio:1});
+    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.locator('#art-prompt').fill('A jumping fox');
+  await expect(sample).toBeVisible();
+  await page.locator('#jump-preview').click();
+  await expect(page.locator('#canvas-title')).toBeFocused();
+  await page.locator('.editor [data-back-to-modes]').click();
+  await expect(page.locator('#prompt-mode')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#preset-mode')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#preset-gallery button').first()).toBeVisible();
+  await page.locator('#scroll-mode').click();
+  await expect(page.locator('#scroll-message')).toBeEditable();
+  await page.locator('#draw-mode').click();
+  await expect(sample).toBeVisible();
+  await page.locator('#clear').click();
+  await expect(sample).toBeHidden();
+  await page.locator('#undo').click();
+  await expect(sample).toBeVisible();
+  await page.locator('#add').click();
+  await page.locator('#mode-hints').click();
+  await page.locator('#prompt-mode').click();
+  await page.reload();
+  await expect(page.locator('#art-prompt')).toHaveValue('A jumping fox');
+  await expect(page.locator('#frame-count')).toHaveText('19 frames');
+  await expect(sample).toBeHidden();
+  await expect(page.locator('#prompt-hint')).toBeHidden();
+  await page.locator('#mode-hints').click();
+  await expect(page.locator('#prompt-hint')).toBeVisible();
+  expect(sideEffects).toEqual([]);
+});
