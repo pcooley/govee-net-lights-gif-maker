@@ -44,7 +44,11 @@ function promptArtSchema(frameCount) {
   return schema;
 }
 
-function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = '') {
+function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = '', plan) {
+  if (plan && frameCount > 1) {
+    frameCount = plan.total;
+    frameRate = plan.rate;
+  }
   const animated = frameCount > 1;
   const directions = animated ? [
     'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED display. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
@@ -56,6 +60,21 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
     'Create one pixel-art image for a Govee ' + modelId + ' LED display with ' + WIDTH + ' columns and ' + HEIGHT + ' rows.',
     'Put the rows in top-to-bottom order. Each row must have exactly ' + WIDTH + ' characters.'
   ];
+
+  if (plan && animated) {
+    directions.splice(2);
+    directions.push(
+      'Use one action at a time. Stage distinct beats with consistent characters, anticipation and pauses for reactions.',
+      'Only pixels identical throughout the story belong in background. Redraw everything else in each frame. Clip entering and exiting characters. Only looping scenery may wrap.',
+      'Use these inclusive frame ranges. Keep all direction outside the output JSON.',
+      ...plan.segments.map(segment => {
+        const range = segment.count ? 'Frames ' + segment.first + '–' + segment.last : 'Between beats (no extra frames)';
+        return range + ' — ' + segment.label + (segment.text ? ' — ' + JSON.stringify(segment.text) : '');
+      }),
+      ...(plan.notes || []),
+      'Infer unspecified beats from the overall idea. Finish ready to loop into frame 1.'
+    );
+  }
 
   return [
     linkBase ? animationLinkInstructions(linkBase, frameCount, frameRate) :
