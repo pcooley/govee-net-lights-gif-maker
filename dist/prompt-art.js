@@ -44,7 +44,7 @@ function promptArtSchema(frameCount) {
   return schema;
 }
 
-function chatArtPrompt(description, frameCount = 1, frameRate = 6) {
+function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = '') {
   const animated = frameCount > 1;
   const directions = animated ? [
     'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED display. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
@@ -58,6 +58,7 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6) {
   ];
 
   return [
+    linkBase ? animationLinkInstructions(linkBase, frameCount, frameRate) :
     'Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after the block. Inside, use double-quoted JSON strings and include every required entry.',
     ...directions,
     'Think of the ' + gridLabel() + ' grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
@@ -102,7 +103,7 @@ function findMissingFrameBracket(input) {
     '. Each frame must be an array of [x, y, "pixels"] runs.';
 }
 
-function loadPromptArt(input) {
+function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
   const trimmed = input.trim();
   const fenced = findFencedJson(trimmed);
   const cleaned = fenced?.standalone ? fenced.payload : trimmed;
@@ -123,9 +124,9 @@ function loadPromptArt(input) {
   };
 
   if (!Object.hasOwn(art, 'frames')) {
-    if (!Array.isArray(art.rows) || art.rows.length !== HEIGHT ||
-        !art.rows.every(row => typeof row === 'string' && row.length === WIDTH && !/[^.A-L]/.test(row))) {
-      throw new Error('Pixel data must contain ' + HEIGHT + ' rows of ' + WIDTH + ' characters each.');
+    if (!Array.isArray(art.rows) || art.rows.length !== height ||
+        !art.rows.every(row => typeof row === 'string' && row.length === width && !/[^.A-L]/.test(row))) {
+      throw new Error('Pixel data must contain ' + height + ' rows of ' + width + ' characters each.');
     }
     return [[...art.rows.join('')].map(getColor)];
   }
@@ -141,15 +142,15 @@ function loadPromptArt(input) {
         throw new Error(label + ', run ' + (index + 1) + ' must be a [x, y, "pixels"] array.');
       }
       const [x, y, pixels] = run;
-      if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || y >= HEIGHT ||
-          typeof pixels !== 'string' || !/^[.A-L]+$/.test(pixels) || x + pixels.length > WIDTH) {
-        throw new Error(label + ' has an invalid run. Use dots or A–L and stay inside the ' + gridLabel() + ' display.');
+      if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || y >= height ||
+          typeof pixels !== 'string' || !/^[.A-L]+$/.test(pixels) || x + pixels.length > width) {
+        throw new Error(label + ' has an invalid run. Use dots or A–L and stay inside the ' + (width + ' × ' + height) + ' display.');
       }
-      for (let i = 0; i < pixels.length; i++) frame[y * WIDTH + x + i] = getColor(pixels[i]);
+      for (let i = 0; i < pixels.length; i++) frame[y * width + x + i] = getColor(pixels[i]);
     }
     return frame;
   }
 
-  const background = drawRuns(Array(WIDTH * HEIGHT).fill(0), art.background, 'The background');
+  const background = drawRuns(Array(width * height).fill(0), art.background, 'The background');
   return art.frames.map((runs, index) => drawRuns(background.slice(), runs, 'Frame ' + (index + 1)));
 }

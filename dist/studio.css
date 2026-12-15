@@ -307,3 +307,7 @@ footer strong { color: var(--text); font-weight: 600; }
   box-shadow: 0 6px 18px #0009;
 }
 .export-options-panel button { width: 100%; text-align: start; }
+
+#link-preview { display: block; width: 100%; max-height: 45vh; object-fit: contain; image-rendering: pixelated; background: black; }
+#link-dialog .actions { flex-wrap: wrap; }
+#link-dialog #link-error { color: #ffaaa9; }
