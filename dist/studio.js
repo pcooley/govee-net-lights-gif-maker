@@ -743,7 +743,40 @@ usePromptIdea.addEventListener('click', () => {
   artPrompt.focus();
 });
 
+function inspirationSettings() {
+  const plan = storyEditor.update();
+  if (plan.error) return null;
+  const { parts, style, camera, entry } = storyEditor.read();
+  return { parts: Number(parts), style, camera, entry, colors: plan.cap, fps: plan.rate, frames: plan.total,
+    scenes: plan.segments.filter(item => item.slot % 2 === 0).map(item => item.count),
+    transitions: plan.segments.filter(item => item.slot === 1 || item.slot === 3).map(item => item.label),
+    loop: plan.segments.at(-1).label };
+}
+
+function storyFallback(seed, parts) {
+  if (parts === 1) return seed;
+  const stories = [
+    ['A fox spots a glowing snowball.', 'It taps the ball with its nose.', 'The ball bursts into stars and the fox grins.'],
+    ['A tiny rocket lands by a flower.', 'The flower grows taller than the rocket.', 'The rocket takes off with a petal as a hat.'],
+    ['A penguin finds a bright red scarf.', 'A gust lifts the scarf into the air.', 'It lands around the penguin’s neck.']
+  ];
+  const choices = stories.map(beats => beats.filter((_, i) => parts === 3 || i !== 1)
+    .map((beat, i) => (i + 1) + '. ' + beat).join(' ')).filter(text => text !== promptIdea.prompt);
+  return { category: parts + '-part story', prompt: choices[Math.floor(Math.random() * choices.length)] };
+}
+
 generatePromptIdea.addEventListener('click', async () => {
+  const story = inspirationSettings();
+  if (!story) {
+    promptFeedback('prompt-idea-feedback', 'Check the story settings before generating an idea.', true);
+    storyEditor.update(true);
+    return;
+  }
+  const changed = () => {
+    if (JSON.stringify(story) === JSON.stringify(inspirationSettings())) return false;
+    promptFeedback('prompt-idea-feedback', 'Story settings changed. Generate another idea to match.');
+    return true;
+  };
   const candidate = pickInspirationSeed();
   const seed = candidate.prompt === promptIdea.prompt ? pickInspirationSeed() : candidate;
   const request = new AbortController();
@@ -755,18 +788,19 @@ generatePromptIdea.addEventListener('click', async () => {
     const response = await fetch('/api/prompt-inspiration', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ seed: seed.prompt, model: modelId, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
+      body: JSON.stringify({ seed: seed.prompt, model: modelId, story, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
       signal: request.signal
     });
     if (!response.ok) throw new Error('Inspiration unavailable');
     const { prompt } = await response.json();
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > artPrompt.maxLength) throw new Error('Invalid prompt');
-    if (request.signal.aborted) return;
+    if (request.signal.aborted || changed()) return;
     showPromptIdea({ category: seed.category, prompt }, 'Generated idea');
     promptFeedback('prompt-idea-feedback', '');
   } catch (_) {
     if (request.signal.aborted && request.signal.reason !== 'timeout') return;
-    showPromptIdea(seed);
+    if (changed()) return;
+    showPromptIdea(storyFallback(seed, story.parts));
     promptFeedback('prompt-idea-feedback', 'AI inspiration is unavailable right now. Here’s a built-in idea instead.');
   } finally {
     clearTimeout(timeout);
