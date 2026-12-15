@@ -11,6 +11,8 @@ function animationLinkInstructions(base, count, rate) {
     'data = dict(model="' + modelId + '", fps=' + rate + ', frameCount=' + count + ', animation=animation)',
     'raw = json.dumps(data, separators=(",", ":")).encode()',
     'payload = base64.urlsafe_b64encode(gzip.compress(raw, mtime=0)).rstrip(b"=").decode()',
+    'runs = animation["background"] + [run for frame in animation["frames"] for run in frame]',
+    'assert len(runs) <= 16384 and sum(len(run[2]) for run in runs) <= 240000',
     'assert len(raw) <= 262144 and len(payload) <= 4082',
     'assert gzip.decompress(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))) == raw',
     'print("' + base + '#animation=v1." + payload)'
@@ -39,7 +41,7 @@ async function decodeAnimationLink(hash) {
   if (Object.keys(data).length !== 4 || !lightModels.has(model) ||
       ![2, 4, 6, 8, 10, 12, 15, 20].includes(fps) ||
       !Array.isArray(animation?.frames) || animation.frames.length !== frameCount ||
-      !Array.isArray(animation.background) || frameCount < 2 || frameCount > 60 ||
+      !Array.isArray(animation.background) || frameCount < 2 || frameCount > LIMIT ||
       Object.keys(animation).length !== 3 || Object.keys(animation.palette).length > 12) {
     throw Error('Invalid settings');
   }
