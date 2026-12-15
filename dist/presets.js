@@ -541,3 +541,154 @@ function buildExtendedPreset(name, width) {
     return pixels;
   });
 }
+
+'use strict';
+
+// New stories appear first in each gallery. The original catalogs remain
+// intact for saved selections and the short seasonal starter animation.
+const storyReels = {
+  Winter: [
+    ['Powder Pogo', 'penguin', 'A penguin bounces through a flurry of icy blue pixels.'],
+    ['Mitten Mail', 'mitten', 'snowman', 'Follow a lost mitten over the drifts. A snowman hops for joy when it arrives.'],
+    ['Ice Magic', 'flake', 'star', 'penguin', 'A snowflake spins up. It turns into a gold star. A penguin dances beside its discovery.']
+  ],
+  Halloween: [
+    ['Boo-gie Night', 'ghost', 'A little ghost floats through a swirl of pumpkin-orange sparks.'],
+    ['Midnight Snack', 'candy', 'cat', 'A striped sweet sails through the night. A black cat pounces to catch it.'],
+    ['Spell of Smiles', 'potion', 'pumpkin', 'bat', 'A potion trembles. Out pops a grinning pumpkin. A bat swoops in to celebrate.']
+  ],
+  Diwali: [
+    ['Golden Glow', 'diya', 'A diya glows as tiny marigold sparks dance around its flame.'],
+    ['Petal Post', 'lotus', 'diya', 'A lotus glides along a trail of light. A golden lamp rises to greet it.'],
+    ['Festival Surprise', 'sweet', 'lotus', 'diya', 'A festival sweet twirls. It blooms into a pink lotus. A diya joins the flower in golden light.']
+  ],
+  Hanukkah: [
+    ['Spin Cycle', 'dreidel', 'A blue dreidel takes a playful tumble through a ring of gold.'],
+    ['Follow the Gelt', 'gelt', 'dreidel', 'A gold coin skips along a blue trail. A dreidel jumps to meet it.'],
+    ['A Sweet Win', 'dreidel', 'doughnut', 'candle', 'The dreidel spins. A jelly doughnut appears as the prize. A candle bobs beside the treat.']
+  ],
+  Christmas: [
+    ['Jingle Jump', 'bell', 'A golden bell springs up and scatters tiny red pixels.'],
+    ['Cookie Express', 'cookie', 'mug', 'A gingerbread runner bounds through the snow. A warm mug of cocoa bounces in welcome.'],
+    ['Unwrap the Night', 'gift', 'tree', 'deer', 'A present wiggles. A Christmas tree springs out. A reindeer leaps into the twinkling scene.']
+  ],
+  'Lunar New Year': [
+    ['Lucky Light', 'lantern', 'A red lantern floats on a current of golden sparks.'],
+    ['Special Delivery', 'envelope', 'dragon', 'A lucky envelope rides the breeze. A little dragon dances up to receive it.'],
+    ['Citrus Wishes', 'orange', 'fish', 'lantern', 'A mandarin turns in the air. A lucky fish takes its place. A red lantern floats in for the finale.']
+  ],
+  'Birthdays & Parties': [
+    ['Frosting Frenzy', 'cupcake', 'A cupcake hops to an imaginary beat beneath a shower of confetti.'],
+    ['Party Guest', 'balloon', 'cake', 'A balloon drifts across the party. A birthday cake jumps up beneath it.'],
+    ['Box of Love', 'gift', 'heart', 'cake', 'A gift shakes with excitement. A pink heart pops out. A cake joins the celebration.']
+  ],
+  'Spring & Gardens': [
+    ['Petal Pirouette', 'flower', 'A flower turns cartwheels in a cloud of yellow pollen.'],
+    ['Pollen Patrol', 'bee', 'flower', 'Follow a busy bee over the garden. A pink blossom springs up to greet it.'],
+    ['Garden Wish', 'blossom', 'butterfly', 'frog', 'A blossom shivers. Its petals become butterfly wings. A frog hops into the shower of color.']
+  ],
+  'Ocean & Summer': [
+    ['Bubble Bounce', 'crab', 'A red crab hops through a spray of turquoise bubbles.'],
+    ['Catch the Current', 'fish', 'whale', 'A tiny fish streaks through the bubbles. A whale breaches beside it.'],
+    ['Treasure Tide', 'shell', 'jewel', 'turtle', 'A pink shell rocks. A blue jewel flashes into view. A turtle swims in to claim the treasure.']
+  ],
+  'Retro Arcade': [
+    ['Orbit 8', 'rocket', 'A tiny rocket rolls through a halo of neon stars.'],
+    ['Power Pickup', 'jewel', 'robot', 'Chase a glowing gem across the playfield. A robot jumps for the power-up.'],
+    ['Bonus Round', 'planet', 'heart', 'alien', 'A planet spins. It transforms into an extra life. A green alien jumps in with a victory dance.']
+  ],
+  'Curtain Lights': [
+    ['Firefly Waltz', 'butterfly', 'A butterfly floats between trails of falling pixels.'],
+    ['Moon Mission', 'rocket', 'moon', 'Follow a rocket through the star field. The moon bounces into view.'],
+    ['Night Garden', 'star', 'flower', 'bunny', 'A gold star quivers. It blossoms into a flower. A bunny hops over to admire it.']
+  ]
+};
+
+const reelStyles = ['Bounce', 'Float', 'Glow', 'Roll'];
+const reelAccents = ['c','o','a','y','r','a','p','y','t','v','c'];
+
+function storyGallery(catalog) {
+  return Object.fromEntries(Object.entries(catalog).map(([group, classics]) => {
+    const theme = Object.keys(storyReels).indexOf(group);
+    const style = [0,1,2,3,0,1,0,3,0,3,1][theme];
+    const stories = storyReels[group].map((row, index) => {
+      const technique = [reelStyles[style], 'Parallax chase', 'Transformation + camera reveal'][index];
+      const description = [index + 1 + '-part', technique, (index + 1) * 5 + ' seconds', row.at(-1)].join(' · ');
+      return [row[0], description, 'story', { cast:row.slice(1,-1), style, accent:reelAccents[theme], theme }];
+    });
+    return [group, [...stories, ...classics]];
+  }));
+}
+
+function buildStoryReel({ cast, style, accent, theme }, width, height) {
+  const parts = cast.length;
+  const scale = Math.max(1, Math.floor(Math.min(width / 20, height / 11)));
+  const cx = (width - 1) / 2, cy = (height - 1) / 2;
+  const tau = 2 * Math.PI;
+  const ease = x => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, x)))) / 2;
+  const sprites = cast.map(key => presetSprites[key].split('/'));
+
+  return Array.from({length:parts * 30}, (_, f) => {
+    const pixels = Array(width * height).fill(0);
+    const phase = f / (parts * 30);
+    function dot(x, y, color) {
+      x = Math.round(x);
+      y = Math.round(y);
+      if (x >= 0 && x < width && y >= 0 && y < height) pixels[y * width + x] = presetColors[color];
+    }
+    // Inverse sample the sprite to keep diagonal turns solid at low resolution.
+    function draw(id, x, y, angle = 0, size = 1) {
+      const rows = sprites[id], w = rows[0].length, h = rows.length;
+      const radius = Math.ceil(Math.hypot(w,h) * size * scale / 2);
+      const cos = Math.cos(angle) / (scale * size), sin = Math.sin(angle) / (scale * size);
+      x = Math.round(x - (w * scale - 1) / 2) + (w * scale - 1) / 2;
+      y = Math.round(y - (h * scale - 1) / 2) + (h * scale - 1) / 2;
+      for (let j = Math.floor(y) - radius; j <= y + radius; j++) {
+        for (let i = Math.floor(x) - radius; i <= x + radius; i++) {
+          const u = Math.floor((i-x)*cos + (j-y)*sin + w/2);
+          const v = Math.floor((j-y)*cos - (i-x)*sin + h/2);
+          const color = rows[v]?.[u];
+          if (color && color !== '.') dot(i,j,color);
+        }
+      }
+    }
+    const pan = ease((f-14)/18) - ease((f-46)/14);
+    const reveal = ease((f-49)/14) - ease((f-75)/12);
+    const scroll = parts === 2 ? pan : parts === 3 ? reveal : 0;
+    for (let i = 0; i < Math.ceil(width*height/43); i++) {
+      const depth = i % 2 ? 1 : 2;
+      const x = (width * 2 + i*17 + theme*3 - scroll*width*depth/2) % width;
+      const y = (i*7 + phase*height*depth + theme) % height;
+      dot(x, y % height > height - .5 ? 0 : y, depth === 1 ? 'n' : accent);
+    }
+    const bob = Math.sin(phase * tau * parts);
+    const hop = (t, n) => Math.sin(Math.PI * Math.min(1, Math.max(0,t/n))) ** 2;
+    if (parts === 1) {
+      const x = cx + Math.sin(phase*tau) * width * (style === 2 ? 0 : .17);
+      const y = cy + (style === 0 ? 1 - 3*Math.abs(bob) : style === 2 ? 0 : 1.5*bob) * scale;
+      for (let i=0; i<6; i++) {
+        const a = tau * (i/6 + phase);
+        dot(x + Math.cos(a)*7*scale, y + Math.sin(a)*5*scale, i%2 ? 'w' : accent);
+      }
+      draw(0,x,y,style === 3 ? phase*tau : 0);
+    } else if (parts === 2) {
+      const jump = hop(f-31,14);
+      const x = cx - pan * width * .23;
+      draw(0,x,cy + scale * (bob - 1.5*jump));
+      for (let i=1;i<=3;i++) dot(x-(4+i)*scale,cy+scale*Math.sin((f-i)*tau/30),accent);
+      draw(1,cx + width*(.8 - .57*pan),cy + scale*(1 - 3*jump));
+    } else {
+      const turn = ease((f-8)/20);
+      const change = ease((f-25)/10) - ease((f-83)/7);
+      const x = cx - reveal * width * .23;
+      if (change < .5) draw(0,x,cy,turn*tau + .18*bob,1-change);
+      else draw(1,x,cy,0,change);
+      if (f >= 28 && f < 49 || f >= 60 && f < 77) {
+        const radius = 1 + ((f < 49 ? f-28 : f-60) % 12);
+        for (let i=0;i<8;i++) dot(x+Math.cos(i*tau/8)*radius*scale,cy+Math.sin(i*tau/8)*radius*scale,i%2?'w':accent);
+      }
+      draw(2,cx+width*(.85-.62*reveal),cy+scale*(1-3*hop(f-61,12)));
+    }
+    return pixels;
+  });
+}

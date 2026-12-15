@@ -951,7 +951,9 @@ $('edit-imported').addEventListener('click', () => {
 });
 
 const presetCategory = $('preset-category');
-const currentPresetCatalog = () => model.curtain ? curtainPresetCatalog : presetCatalog;
+const netGallery = storyGallery(presetCatalog);
+const curtainGallery = storyGallery(curtainPresetCatalog);
+const currentPresetCatalog = () => model.curtain ? curtainGallery : netGallery;
 
 let selectedPreset;
 let presetPreviewFrame = 0;
@@ -982,6 +984,7 @@ function showPreset(preset, button) {
 }
 
 function presetFramesForModel(scene) {
+  if (scene[2] === 'story') return buildStoryReel(scene[3], WIDTH, HEIGHT);
   if (model.curtain) return buildCurtainPreset(scene[2], WIDTH, HEIGHT);
   if (Object.hasOwn(extendedPresets, scene[2])) return buildPresetFrames(scene, WIDTH);
   return buildPresetFrames(scene).map(frame => WIDTH === 40 ? frame :
@@ -989,7 +992,7 @@ function presetFramesForModel(scene) {
       frame[Math.floor(i / WIDTH) * 40 + Math.floor((i % WIDTH + 0.5) * 40 / WIDTH)]));
 }
 
-function renderPresetCategory(title) {
+function renderPresetCategory(savedTitle) {
   const gallery = $('preset-gallery');
   gallery.replaceChildren();
   for (const scene of currentPresetCatalog()[presetCategory.value]) {
@@ -1005,14 +1008,14 @@ function renderPresetCategory(title) {
     thumbnail.setAttribute('aria-hidden', 'true');
     paintCanvas(thumbnail, preset.frames[Math.floor(preset.frames.length / 3)], 1, false);
     const name = document.createElement('span');
-    name.textContent = title;
+    name.textContent = scene[2] === 'story' ? title + ' · ' + scene[3].cast.length + '-part' : title;
     button.append(thumbnail, name);
     button.addEventListener('click', () => {
       showPreset(preset, button);
       save();
     });
     gallery.append(button);
-    if (gallery.children.length === 1 || preset.title === title) showPreset(preset, button);
+    if (gallery.children.length === 1 || preset.title === savedTitle) showPreset(preset, button);
   }
 }
 
