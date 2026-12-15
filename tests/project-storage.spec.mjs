@@ -161,3 +161,19 @@ test('failed autosave keeps the last good record and lets the user export', asyn
   const file = JSON.parse(await readFile(await (await pending).path(),'utf8'));
   expect(file.project.draft['art-prompt']).toBe('Recoverable');
 });
+
+test('two tabs keep their own model selection when reloaded', async ({ page, context }) => {
+  await page.goto(url);
+  await ready(page);
+  const other = await context.newPage();
+  await other.goto(url);
+  await ready(other);
+  await page.locator('#net-model').selectOption('H6810');
+  await expect(page.locator('#editor-size')).toContainText('20 × 12');
+  await other.locator('#net-model').selectOption('H70B8');
+  await expect(other.locator('#editor-size')).toContainText('32 × 48');
+  await page.reload();
+  await expect(page.locator('#net-model')).toHaveValue('H6810');
+  await other.reload();
+  await expect(other.locator('#net-model')).toHaveValue('H70B8');
+});

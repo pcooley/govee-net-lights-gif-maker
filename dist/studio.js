@@ -31,7 +31,8 @@ let projectId;
 let exportedFilename;
 let modelId = 'H6811';
 try {
-  const savedModel = localStorage.getItem(preferenceKey);
+  // Keep independent tabs on their own model, even across immediate reloads.
+  const savedModel = sessionStorage.getItem(preferenceKey) || localStorage.getItem(preferenceKey);
   if (lightModels.has(savedModel)) modelId = savedModel;
 } catch (_) {
   // The default model also works when browser storage is blocked.
@@ -1601,16 +1602,17 @@ function applyProject(project, mode, resumeTutorial = false) {
 
 function rememberPreferredModel(id = modelId) {
   try {
+    sessionStorage.setItem(preferenceKey, id);
     localStorage.setItem(preferenceKey, id);
   } catch (_) {
-    projectStatus('Browser storage is unavailable. Changes are kept until you close this page.');
+    projectStatus('Could not remember the selected model.');
   }
 }
 
 $('net-model').addEventListener('change', event => {
   const next = event.target.value;
   if (!lightModels.has(next) || next === modelId) return;
-  if (!unsaved) rememberPreferredModel(next);
+  rememberPreferredModel(next);
   switchProject(async () => {
     const project = await activeProject(next);
     showProject(next, project, creationMode);
@@ -1683,10 +1685,12 @@ const projectFileSizeLimit = 4_000_000;
 async function downloadProject(legacy) {
   const { filename, project } = currentProjectSnapshot();
   const file = { format: projectFileFormat, version: legacy ? 1 : projectFileVersion, model: modelId, filename, project };
-  const raw = projectCodec.pack(project.frames, model);
   project.frameNames = project.frameNames.slice();
   if (legacy) project.frames = encodeTimeline(project.frames);
-  else project.frames = projectCodec.portable(await projectCodec.compress(raw).catch(() => raw));
+  else {
+    const raw = projectCodec.pack(project.frames, model);
+    project.frames = projectCodec.portable(await projectCodec.compress(raw).catch(() => raw));
+  }
   const name = filename.replace(/\.gif$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-');
   downloadFile(new Blob([JSON.stringify(file)], { type: 'application/json' }), name + '.netlight.json');
   projectStatus('Downloaded project JSON.');
