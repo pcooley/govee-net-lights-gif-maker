@@ -19,6 +19,7 @@
 <script defer src="light-models.js"></script>
 <script defer src="curtain-presets.js"></script>
 <script defer src="studio.js"></script>
+<script defer src="animation-link.js"></script>
 </head>
 <body>
 <header class="header">
@@ -42,6 +43,19 @@
   </div>
   <p id="project-status" role="status" hidden></p>
 </header>
+<dialog class="project-dialog" id="link-dialog" aria-labelledby="link-title">
+  <form method="dialog">
+    <h2 id="link-title">Animation preview</h2>
+    <p id="link-details" role="status"></p>
+    <canvas id="link-preview" aria-label="Linked animation" hidden></canvas>
+    <p id="link-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="button" id="link-play" hidden>Play</button>
+      <button class="button" autofocus>Cancel</button>
+      <button type="button" class="primary" id="link-save" hidden>Save as new project</button>
+    </div>
+  </form>
+</dialog>
 <dialog class="project-dialog" id="import-project-dialog" aria-labelledby="import-project-title">
   <form id="import-project-form">
     <h2 id="import-project-title">Import project JSON</h2>
@@ -189,6 +203,7 @@
             <label for="chat-frames">Animation frames</label>
             <input id="chat-frames" type="number" min="2" max="60" step="1" value="20" required aria-describedby="chat-frame-range">
             <p id="chat-frame-range" class="metadata">Choose 2–60 frames.</p>
+            <button type="button" class="button wide" id="create-chatgpt">Create with ChatGPT</button>
             <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
             <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
             <p id="copy-feedback" class="prompt-feedback" role="status"></p>
@@ -196,7 +211,7 @@
           </li>
           <li class="prompt-step" id="run-prompt-step" hidden>
             <h3>Run it in your AI chat</h3>
-            <p>Paste the prompt into ChatGPT, Claude, or Gemini. Send it, then copy the full JSON response.</p>
+            <p>Paste and send the prompt in your chat. If you get an animation link, open it to preview. Otherwise, copy the JSON and paste it below.</p>
             <div class="examples" id="tutorial-chat-links" aria-label="Open an AI chat">
               <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
               <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>
