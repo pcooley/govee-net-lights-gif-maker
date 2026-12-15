@@ -257,10 +257,21 @@
                   <p>Set transitions and the loop in Storyboard &amp; timing. Effects share the existing time.</p>
                 </details>
                 <details id="technical"><summary>Technical settings</summary>
-                  <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="frames">Frame priority</option></select></label>
+                  <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="duration">Duration priority</option><option value="frames">Frame priority</option></select></label>
                   <label for="chat-frames">Animation frames</label>
                   <input data-story="count" id="chat-frames" type="number" min="2" max="120" value="30">
-                  <p>Enter 2–120 frames to override duration.</p>
+                  <p>Enter 2–120 frames to calculate duration instead. Changing Duration returns to automatic timing from frame priority.</p>
+                  <p>FPS means pictures per second. At 6 FPS you get 20 seconds. At 4 FPS you get 30.</p>
+                  <label>Pictures per second<select data-story="rate"><option value="2">2 FPS · Stop motion</option><option value="4">4 FPS · Gentle</option><option value="6" selected>6 FPS · Natural</option><option value="8">8 FPS · Smooth</option><option value="10">10 FPS · Fast</option><option value="12">12 FPS · Action</option><option value="15">15 FPS · Very smooth</option><option value="20">20 FPS · High speed</option></select></label>
+                  <p id="budget" style="white-space:pre-line"></p>
+                  <div id="correct"><button type="button" class="button compact" id="slower">20 seconds at 6 FPS</button><button class="button compact" type="button" id="shorter">15 seconds at 8 FPS</button></div>
+                  <label>Maximum colors<input type="number" min="1" max="12" data-story="cap" value="12"></label>
+                  <label>Preferred colors (optional, space-separated #RRGGBB)<input data-story="colors" maxlength="96" placeholder="#FF8844 #3366FF"></label>
+                  <label>Scenery<select data-story="background"><option>Shared</option><option>Scene-specific</option></select></label>
+                  <label>Character movement<select data-story="entry"><option>As described</option><option>Enter from outside</option><option>Exit completely</option><option>Enter and exit completely</option></select></label>
+                  <label>Environment<select data-story="wrap"><option>As described</option><option>Wrap scenery</option><option>Clip scenery</option></select></label>
+                  <p>We request the whole animation in one reply. If the link is too large, paste the complete JSON.</p>
+                  <label>Copy AI prompt preview<textarea id="story-prompt" readonly rows="7"></textarea></label>
                 </details>
                 <button type="button" class="button compact" id="story-reset">Restore automatic settings</button>
               </details>
