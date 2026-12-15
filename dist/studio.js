@@ -564,7 +564,50 @@ function draw() {
   }
 }
 
+function describeDownload(source, name, count, rate) {
+  const area = $(source + '-delivery');
+  area.querySelector('.delivery-result').hidden = true;
+  const seconds = Number((count / rate).toFixed(2));
+  $(source + '-info').textContent = name + ' · ' + modelId + ' · ' + gridLabel() + ' · ' + seconds + ' s';
+}
+
+function describeTimeline() {
+  describeDownload('timeline', sampleVisible ? 'Sample animation' : 'Timeline', frames.length, fps);
+}
+
+function presetCapacity() {
+  if (!selectedPreset) return;
+  const replace = $('preset-placement').value === 'replace';
+  const count = (replace || hasBlankPlaceholder() ? 0 : frames.length) + selectedPreset.frames.length;
+  $('preset-load').disabled = count > LIMIT;
+  $('capacity').textContent = count + ' / ' + LIMIT + ' frames after ' + (replace ? 'replacement' : 'adding') +
+    (count > LIMIT ? '. Choose Replace timeline or download the preset directly.' : '. You can undo this edit.');
+}
+
+function requestGif(source, action) {
+  const result = $(source + '-delivery').querySelector('.delivery-result');
+  const status = result.querySelector('span');
+  result.hidden = false;
+  try {
+    action();
+    status.textContent = 'Download requested. Import the GIF in Govee Home → ' + model.name + ' → DIY.' +
+      (model.curtain ? ' Experimental profile. Playback is unverified.' : '');
+    return true;
+  } catch {
+    status.textContent = 'Could not create the GIF. Try the download again.';
+    return false;
+  }
+}
+
+for (const button of document.querySelectorAll('[data-dismiss]')) {
+  button.onclick = () => {
+    button.parentElement.hidden = true;
+    button.closest('.delivery').querySelector('.primary').focus();
+  };
+}
+
 function refresh(reveal = false) {
+  describeTimeline();
   draw();
   $('speed').value = fps;
   $('undo').disabled = !history.length;
@@ -931,7 +974,7 @@ function setCreationMode(mode) {
   const workspace = document.querySelector('.workspace');
   workspace.dataset.mode = mode;
   workspace.hidden = browsing || scrolling;
-  $('export-actions').hidden = browsing || scrolling;
+  describeTimeline();
   $('export-options').open = false;
   $('preset-library').hidden = !browsing;
   $('scroll-text').hidden = !scrolling;
@@ -951,6 +994,10 @@ function setCreationMode(mode) {
   } else if (browsing) {
     stop();
     if (!selectedPreset) renderPresetCategory();
+    else {
+      describeDownload('preset', selectedPreset.title, selectedPreset.frames.length, presetFps);
+      presetCapacity();
+    }
   } else {
     draw();
   }
@@ -1007,6 +1054,8 @@ function showPreset(preset, button) {
   stopPresetPreview();
   selectedPreset = preset;
   presetPreviewFrame = 0;
+  describeDownload('preset', preset.title, preset.frames.length, presetFps);
+  presetCapacity();
   $('preset-title').textContent = preset.title;
   $('preset-description').textContent = preset.description;
   for (const item of $('preset-gallery').children) item.setAttribute('aria-pressed', String(item === button));
@@ -1066,6 +1115,7 @@ $('preset-play').addEventListener('click', () => {
   else playPresetPreview();
 });
 $('preset-placement').addEventListener('change', event => {
+  presetCapacity();
   $('preset-load').textContent = event.target.value === 'replace' ? 'Replace with preset' : 'Add preset';
 });
 $('preset-load').addEventListener('click', () => {
@@ -1090,7 +1140,7 @@ function presetBaseName() {
 }
 
 $('preset-download').addEventListener('click', () => {
-  downloadAnimation(selectedPreset.frames, presetFps, gifFilename(presetBaseName()));
+  requestGif('preset', () => downloadAnimation(selectedPreset.frames, presetFps, gifFilename(presetBaseName())));
 });
 
 let requestedStory = null;
@@ -1289,6 +1339,7 @@ $('delete-all').addEventListener('click', () => change('Deleted all frames. Use 
 $('play').addEventListener('click', () => { if (playback) stop(); else play(); });
 $('speed').addEventListener('change', event => {
   fps = Number(event.target.value);
+  describeTimeline();
   if (playback) {
     stop();
     play();
@@ -1353,6 +1404,7 @@ function downloadAnimation(animation, frameRate, filename) {
   const outputFrames = model.calibrated ? animation.map(frame => frame.map(calibrateVideoColor)) : animation;
   const bytes = encodeGif(outputFrames, WIDTH, HEIGHT, frameRate);
   downloadGifBytes(bytes, filename);
+  if (animation !== frames) return;
   const profile = model.calibrated ? 'H6811 Video Calibrated' : 'standard RGB';
   save('Exported a ' + gridLabel() + ' GIF with ' + profile + ' colors (' + (bytes.length / 1024).toFixed(1) + ' KB).', filename);
 }
@@ -1441,8 +1493,7 @@ $('social-export').addEventListener('click', () => {
 });
 
 $('export').addEventListener('click', () => {
-  downloadAnimation(frames, fps, gifFilename());
-  aiTutorial.complete();
+  if (requestGif('timeline', () => downloadAnimation(frames, fps, gifFilename()))) aiTutorial.complete();
 });
 
 const scrollInput = $('scroll-message');
@@ -1490,7 +1541,7 @@ function refreshScrollPreview(restart = false) {
     scrollIndex = restart || initial || scrollIndex >= total ? showStart : scrollIndex;
     scrollInput.removeAttribute('aria-invalid');
     promptFeedback('scroll-feedback', '');
-    $('scroll-duration').textContent = (total / rate).toFixed(1) + ' seconds per loop, with a one-second pause.';
+    describeDownload('scroll', 'Scrolling text', total, rate);
     playButton.disabled = downloadButton.disabled = restartButton.disabled = false;
     paintScrollPreview();
     if (scrollPreviewEnabled) {
@@ -1505,7 +1556,8 @@ function refreshScrollPreview(restart = false) {
     scrollSettings = null;
     scrollInput.setAttribute('aria-invalid', 'true');
     promptFeedback('scroll-feedback', error.message, true);
-    $('scroll-duration').textContent = '';
+    $('scroll-info').textContent = '';
+    $('scroll-delivery').querySelector('.delivery-result').hidden = true;
     playButton.disabled = downloadButton.disabled = restartButton.disabled = true;
     paintScrollPreview();
   }
@@ -1550,8 +1602,10 @@ $('scroll-restart').addEventListener('click', () => refreshScrollPreview(true));
 $('scroll-download').addEventListener('click', () => {
   if (!scrollSettings) return;
   const { message, color, effect, intensity, rate, total } = scrollSettings;
-  const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index, WIDTH, HEIGHT));
-  downloadAnimation(animation, rate, gifFilename(scrollBaseName()));
+  requestGif('scroll', () => {
+    const animation = Array.from({ length: total }, (_, index) => buildScrollFrame(message, color, effect, intensity, rate, index, WIDTH, HEIGHT));
+    downloadAnimation(animation, rate, gifFilename(scrollBaseName()));
+  });
 });
 
 function scrollBaseName() {

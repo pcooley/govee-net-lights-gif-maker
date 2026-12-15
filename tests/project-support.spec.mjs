@@ -47,7 +47,7 @@ test('keeps the support link in the title bar on desktop and mobile', async ({ p
   const support = header.getByRole('link', { name: label });
   const brand = header.locator('.brand');
   const model = header.getByLabel('Net light model');
-  const exportButton = header.getByRole('button', { name: 'Export GIF' });
+  const exportButton = page.locator('.editor').getByRole('button', { name: 'Export GIF' });
   await expect(page.getByRole('link', { name: label })).toHaveCount(1);
 
   for (const width of [1280, 320]) {
@@ -55,7 +55,8 @@ test('keeps the support link in the title bar on desktop and mobile', async ({ p
     await expect(brand).toBeInViewport({ ratio: 1 });
     await expect(support).toBeInViewport({ ratio: 1 });
     await expect(model).toBeInViewport({ ratio: 1 });
-    await expect(exportButton).toBeInViewport({ ratio: 1 });
+    await expect(exportButton).toBeVisible();
+    await expect(header.locator('#export')).toHaveCount(0);
   }
 
   await page.setViewportSize({ width: 1280, height: 720 });

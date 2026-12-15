@@ -35,15 +35,7 @@
     <select id="recent-projects" aria-label="Recent projects" aria-describedby="project-status">
       <option value="">Recent projects</option>
     </select>
-    <div class="export-actions" id="export-actions">
-      <button class="primary" id="export" type="button">Export GIF</button>
-      <details class="export-options" id="export-options">
-        <summary class="button compact" aria-label="More export options" title="More export options"><span aria-hidden="true">▾</span></summary>
-        <div class="export-options-panel">
-          <button class="button compact" id="social-export" type="button">Download high-res GIF for social media</button>
-        </div>
-      </details>
-    </div>
+
   </div>
   <p id="project-status" role="status" hidden></p>
   <p id="storage-warning" role="alert" hidden></p>
@@ -125,9 +117,18 @@
         <button class="button compact" id="scroll-play" type="button" aria-pressed="false">Play preview</button>
         <button class="button compact" id="scroll-restart" type="button">Restart</button>
         <button class="button compact" data-street-view="scroll-canvas" aria-controls="scroll-canvas" type="button">Show on House</button>
-        <button class="button accent" id="scroll-download" type="button">Download text GIF</button>
+
       </div>
-      <p id="scroll-duration"></p>
+      <div class="delivery" id="scroll-delivery">
+          <div class="delivery-row">
+            <div class="delivery-info" id="scroll-info"></div>
+            <button class="primary" aria-describedby="scroll-info" id="scroll-download" type="button">Download text GIF</button>
+          </div>
+          <div class="delivery-result" hidden>
+            <span role="status"></span>
+            <button type="button" class="button compact" data-dismiss>Dismiss</button>
+          </div>
+        </div>
     </div>
   </section>
   <section class="card preset-library" id="preset-library" aria-labelledby="preset-library-title" hidden>
@@ -146,11 +147,22 @@
         <div class="actions preset-actions">
           <button class="button compact" id="preset-play" type="button" aria-pressed="false">Play preview</button>
           <button class="button compact" data-street-view="preset-preview" aria-controls="preset-preview" type="button">Show on House</button>
-          <button class="button compact" id="preset-download" type="button">Download preset GIF</button>
+
         </div>
-        <label for="preset-placement">Use in your project</label>
-        <select id="preset-placement"><option value="append">Add to timeline</option><option value="replace">Replace animation</option></select>
-        <button class="button accent" id="preset-load" type="button">Add preset</button>
+        <div class="delivery" id="preset-delivery">
+          <div class="delivery-row">
+            <div class="delivery-info" id="preset-info"></div>
+            <button class="primary" aria-describedby="preset-info" id="preset-download" type="button">Download preset GIF</button>
+          </div>
+          <div class="delivery-result" hidden>
+            <span role="status"></span>
+            <button type="button" class="button compact" data-dismiss>Dismiss</button>
+          </div>
+        </div>
+        <label for="preset-placement">Edit timeline instead</label>
+        <select id="preset-placement"><option value="append">Add to timeline</option><option value="replace">Replace timeline</option></select>
+        <p id="capacity" role="status"></p>
+        <button class="button" aria-describedby="capacity" id="preset-load" type="button">Add preset</button>
         <p id="preset-feedback" class="prompt-feedback" role="status"></p>
       </div>
     </div>
@@ -165,6 +177,32 @@
         <canvas id="canvas" width="800" height="240" tabindex="-1" aria-label="40 by 12 animation preview. Net View."></canvas>
         <button class="preview-jump" type="button" data-back-to-modes>↑ Back to choices</button>
       </div>
+      <div class="color-settings">
+        <div class="color-controls">
+          <button id="play" class="button compact play" type="button" aria-pressed="false">▶ Play</button>
+          <button id="net-preview" class="button compact" type="button" aria-controls="canvas" aria-describedby="profile-note">Show GIF View</button>
+          <button class="button compact" data-street-view="canvas" aria-controls="canvas" type="button">Show on House</button>
+        </div>
+        <div class="delivery" id="timeline-delivery">
+          <div class="delivery-row">
+            <div class="delivery-info" id="timeline-info"></div>
+            <div class="export-actions" id="export-actions">
+      <button class="primary" id="export" aria-describedby="timeline-info" type="button">Export GIF</button>
+      <details class="export-options" id="export-options">
+        <summary class="button compact" aria-label="More export options" title="More export options"><span aria-hidden="true">▾</span></summary>
+        <div class="export-options-panel">
+          <button class="button compact" id="social-export" type="button">Download high-res GIF for social media</button>
+        </div>
+      </details>
+    </div>
+          </div>
+          <div class="delivery-result" hidden>
+            <span role="status"></span>
+            <button type="button" class="button compact" data-dismiss>Dismiss</button>
+          </div>
+        </div>
+        <p id="profile-note">Net View shows LED dots, glow, and estimated H6811 colors.</p>
+      </div>
       <div class="canvas-tools" data-drawing hidden>
         <div class="tools" aria-label="Drawing tools">
           <button class="tool" data-tool="draw" aria-pressed="true" type="button">✎ Draw</button>
@@ -176,13 +214,7 @@
           <label class="custom-color" title="Custom color"><span aria-hidden="true">＋</span><input id="color" type="color" value="#b5f585" aria-label="Custom drawing color"></label>
         </div>
       </div>
-      <div class="color-settings">
-        <div class="color-controls">
-          <button id="net-preview" class="button compact" type="button" aria-controls="canvas" aria-describedby="profile-note">Show GIF View</button>
-          <button class="button compact" data-street-view="canvas" aria-controls="canvas" type="button">Show on House</button>
-        </div>
-        <p id="profile-note">Net View shows LED dots, glow, and estimated H6811 colors.</p>
-      </div>
+
     </section>
     <aside class="sidebar" aria-label="Art and animation settings">
       <section class="card settings" id="prompt-workflow" aria-labelledby="generate-title">
@@ -346,7 +378,7 @@
         <div><h2 id="timeline-title">Timeline</h2><span class="metadata" id="frame-count"></span></div>
         <div class="actions">
           <label class="speed" for="speed">Speed <select id="speed"><option value="2">2 FPS</option><option value="4">4 FPS</option><option value="6" selected>6 FPS</option><option value="8">8 FPS</option><option value="10">10 FPS</option><option value="12">12 FPS</option><option value="15">15 FPS</option><option value="20">20 FPS</option></select></label>
-          <button id="play" class="button compact play" type="button" aria-pressed="false">▶ Play</button>
+
         </div>
       </div>
       <div class="timeline-body">
