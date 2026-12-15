@@ -22,6 +22,8 @@ test('exports a square looping LED preview alongside the native device GIF', asy
     return { file, gif: parseGIF(Uint8Array.from(bytes).buffer) };
   }
 
+  await expect(page.locator('#timeline-info')).toContainText('Timeline · H6811 · 40 × 12 · 0.33 s');
+  await expect(page.locator('.delivery .primary:visible')).toHaveCount(1);
   const more = page.getByLabel('More export options');
   const alternative = 'Download high-res GIF for social media';
   const socialButton = page.getByRole('button', { name: alternative });

@@ -377,3 +377,20 @@ test('manual copy stays in Studio and selects the prompt when clipboard access f
   }
   expect(errors).toEqual([]);
 });
+
+test('preset capacity reflects the proposed edit and undo restores the timeline', async ({page}) => {
+  await checkResponse(page, JSON.stringify({...animation, frames:[...animation.frames,...animation.frames]}));
+  await page.locator('#replace-art').click();
+  await page.locator('#preset-mode').click();
+  await page.locator('#preset-gallery button').first().click();
+  await page.locator('#preset-placement').selectOption('append');
+  await expect(page.locator('#capacity')).toContainText('150 / 120');
+  await expect(page.locator('#preset-load')).toBeDisabled();
+  await expect(page.locator('#preset-download')).toBeEnabled();
+  await page.locator('#preset-placement').selectOption('replace');
+  await expect(page.locator('#capacity')).toContainText('30 / 120');
+  await page.locator('#preset-load').click();
+  await expect(page.locator('#frame-count')).toHaveText('30 frames');
+  await page.locator('#undo').click();
+  await expect(page.locator('#frame-count')).toHaveText('120 frames');
+});

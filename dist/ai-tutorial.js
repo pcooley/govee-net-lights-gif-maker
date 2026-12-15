@@ -31,9 +31,9 @@ const aiTutorial = (() => {
       tip: 'Keep existing frames adds the new animation after your current frames. Choose Remove existing frames only when you want the new animation to replace them.'
     },
     export: {
-      target: 'export', before: 'title', placement: 'below',
+      target: 'export', before: 'timeline-delivery',
       title: 'Save the GIF',
-      tip: 'Select Export GIF at the top of the page. In Govee Home, open your lights, choose DIY, and import the downloaded GIF.'
+      tip: 'Select Export GIF beside the preview. In Govee Home, open your lights, choose DIY, and import the downloaded GIF.'
     }
   };
 
