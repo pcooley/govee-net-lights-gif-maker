@@ -10,7 +10,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
-<script defer src="story-plan.js"></script>
 <script defer src="prompt-art.js"></script>
 <script defer src="prompt-ideas.js"></script>
 <script defer src="presets.js"></script>
@@ -19,6 +18,8 @@
 <script defer src="ai-tutorial.js"></script>
 <script defer src="light-models.js"></script>
 <script defer src="curtain-presets.js"></script>
+<script defer src="story-plan.js"></script>
+<script defer src="story-editor.js"></script>
 <script defer src="studio.js"></script>
 <script defer src="animation-link.js"></script>
 </head>
@@ -201,9 +202,21 @@
           </li>
           <li class="prompt-step">
             <h3>Build the AI prompt</h3>
-            <label for="chat-frames">Animation frames</label>
-            <input id="chat-frames" type="number" min="2" max="120" step="1" value="20" required aria-describedby="chat-frame-range">
-            <p id="chat-frame-range" class="metadata">Choose 2–120 frames.</p>
+            <div id="story">
+              <label>Format<select data-story="parts"><option value="1">Single scene</option><option value="2">Two-part story</option><option value="3">Three-part story</option></select></label>
+              <label>Duration<select data-story="seconds"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label>
+              <input type="hidden" data-story="explicit" value="0">
+              <p role="status" id="story-status"></p>
+              <details id="advanced"><summary>Advanced story settings</summary>
+                <details id="technical"><summary>Technical settings</summary>
+                  <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="frames">Frame priority</option></select></label>
+                  <label for="chat-frames">Animation frames</label>
+                  <input data-story="count" id="chat-frames" type="number" min="2" max="120" value="30">
+                  <p>Enter 2–120 frames to override duration.</p>
+                </details>
+                <button type="button" class="button compact" id="story-reset">Restore automatic settings</button>
+              </details>
+            </div>
             <button type="button" class="button wide" id="create-chatgpt">Create with ChatGPT</button>
             <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
             <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
