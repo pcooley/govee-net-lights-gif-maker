@@ -1,10 +1,10 @@
 'use strict';
 
-function promptArtSchema(frameCount) {
+function promptArtSchema(frameCount, cap = 12) {
   const properties = {
     palette: {
       type: 'object',
-      maxProperties: 12,
+      maxProperties: cap,
       propertyNames: { pattern: '^[A-L]$' },
       additionalProperties: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$', minLength: 7, maxLength: 7 }
     }
@@ -64,7 +64,7 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
   if (plan && animated) {
     directions.splice(2);
     directions.push(
-      'Use one action at a time. Stage distinct beats with consistent characters, anticipation and pauses for reactions.',
+      'Use one action at a time. Stage distinct beats with consistent characters. Follow the specified motion choices.',
       'Only pixels identical throughout the story belong in background. Redraw everything else in each frame. Clip entering and exiting characters. Only looping scenery may wrap.',
       'Use these inclusive frame ranges. Keep all direction outside the output JSON.',
       ...plan.segments.map(segment => {
@@ -81,10 +81,10 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
     'Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after the block. Inside, use double-quoted JSON strings and include every required entry.',
     ...directions,
     'Think of the ' + gridLabel() + ' grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
-    'Make the scene feel warm and playful. Give people one easy-to-spot reason to smile, such as an expressive pose, a cozy glow, or a small visual surprise that fits the scene.',
+    plan ? 'Follow the chosen personality and motion settings. Keep each beat readable.' : 'Make the scene feel warm and playful. Give people one easy-to-spot reason to smile, such as an expressive pose, a cozy glow, or a small visual surprise that fits the scene.',
     'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
     'The JSON object must match this schema. Do not include comments, trailing commas, or placeholders.',
-    JSON.stringify(promptArtSchema(frameCount), null, 2),
+    JSON.stringify(promptArtSchema(frameCount, plan?.cap), null, 2),
     'Before sending, parse the exact contents of the code block and check it against the schema if you can run a validator. Otherwise check each required field and count manually. Fix any failures and recheck the final block.',
     animated
       ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ ' + WIDTH + '. Fill in every frame explicitly, even when a pose repeats. For a long animation, move shared pixels into the background and use fewer runs rather than omitting frames.'
