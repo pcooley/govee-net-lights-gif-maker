@@ -335,7 +335,7 @@ function currentProjectSnapshot() {
   return {
     filename: displayName,
     project: {
-      frames, frameNames, selected, fps, draft,
+      frames, frameNames, selected, fps, draft, story: storyEditor.read(),
       mode: creationMode, response: artData.value, presetTitle: selectedPreset?.title, exportedFilename
     }
   };
@@ -370,7 +370,7 @@ function save(message, filename) {
 }
 
 function remember() {
-  history.push({ frames: frames.map(frame => frame.slice()), frameNames: frameNames.slice(), selected });
+  history.push({ frames: frames.map(frame => frame.slice()), frameNames: frameNames.slice(), selected, fps });
   if (history.length > 30) history.shift();
 }
 
@@ -681,6 +681,7 @@ function undo() {
   frames = last.frames;
   frameNames = last.frameNames;
   selected = last.selected;
+  fps = last.fps;
   refresh(true);
   save('Undid the last edit.');
 }
@@ -737,6 +738,7 @@ $('next-prompt-idea').addEventListener('click', () => {
 });
 usePromptIdea.addEventListener('click', () => {
   artPrompt.value = promptIdea.prompt;
+  storyEditor.update();
   syncPromptIdeaAction();
   artPrompt.focus();
 });
@@ -950,7 +952,8 @@ $('preset-download').addEventListener('click', () => {
   downloadAnimation(selectedPreset.frames, presetFps, gifFilename(presetBaseName()));
 });
 
-async function copyChatPrompt(frameCount, copyButton) {
+let requestedStory = null;
+async function copyChatPrompt(frameCount, copyButton, plan) {
   const description = $('art-prompt').value.trim();
   if (!description) {
     promptFeedback('copy-feedback', 'Describe your animation in step 1 first.', true);
@@ -960,7 +963,8 @@ async function copyChatPrompt(frameCount, copyButton) {
 
   const sourceModel = modelId;
   const built = $('built-prompt');
-  built.value = chatArtPrompt(description, frameCount, fps);
+  requestedStory = plan;
+  built.value = chatArtPrompt(description, frameCount, fps, '', plan);
   $('run-prompt-step').hidden = false;
   $('import-prompt-step').hidden = false;
 
@@ -968,7 +972,7 @@ async function copyChatPrompt(frameCount, copyButton) {
     await navigator.clipboard.writeText(built.value);
     if (sourceModel !== modelId) return;
     built.hidden = true;
-    promptFeedback('copy-feedback', 'Prompt copied. Run it in your AI chat, then paste the response below.');
+    promptFeedback('copy-feedback', 'Prompt copied. Paste it into your AI chat and send it. Then paste the JSON response below.');
   } catch (_) {
     if (sourceModel !== modelId) return;
     built.hidden = false;
@@ -985,8 +989,8 @@ async function copyChatPrompt(frameCount, copyButton) {
 
 $('copy-art').addEventListener('click', event => copyChatPrompt(1, event.currentTarget));
 $('copy-animation').addEventListener('click', event => {
-  const count = $('chat-frames');
-  if (count.reportValidity()) copyChatPrompt(count.valueAsNumber, event.currentTarget);
+  const plan = storyEditor.update(true);
+  if (!plan.error) copyChatPrompt(plan.total, event.currentTarget, plan);
 });
 
 let checkedFrames = null;
@@ -1044,7 +1048,7 @@ function checkArtResponse(input) {
     checkedFrames = loadPromptArt(input);
     const count = checkedFrames.length;
     const kind = count === 1 ? 'frame' : 'frames';
-    promptFeedback('import-feedback', count + ' valid ' + gridLabel() + ' ' + kind + ' ready to import.');
+    promptFeedback('import-feedback', count + ' valid ' + gridLabel() + ' ' + kind + ' ready to import.' + (requestedStory ? (requestedStory.total === count ? ' Replace uses ' + requestedStory.rate + ' FPS. Append keeps the current speed.' : ' Requested ' + requestedStory.total + ' frames. Import keeps the current speed.') : ''));
     $('import-actions').hidden = false;
     $('edit-imported').hidden = true;
     $('apply-prompt-step').hidden = false;
@@ -1087,6 +1091,8 @@ function importCheckedArt(replace) {
   const description = $('art-prompt').value.trim() || 'Imported animation';
   const message = 'Loaded ' + count + (count === 1 ? ' frame.' : ' frames.');
   change(message, () => {
+    if (replace && requestedStory?.total === count) fps = requestedStory.rate;
+    requestedStory = null;
     frames.splice(start, frames.length - start, ...checkedFrames);
     frameNames.splice(start, frameNames.length - start, ...checkedFrames.map(() => description));
     selected = start;
@@ -1479,6 +1485,8 @@ function applyProject(project, mode, resumeTutorial = false) {
   promptFeedback('copy-feedback', '');
   promptFeedback('prompt-idea-feedback', '');
   applyModelLayout(project);
+  requestedStory = null;
+  storyEditor.restore(project.story);
   if (resumeTutorial) aiTutorial.restoreWorkflow();
   if (project.presetTitle || mode === 'preset') renderPresetCategory(project.presetTitle);
   setCreationMode(mode);
@@ -1606,7 +1614,7 @@ function parseProjectFile(contents) {
     id: createProjectId(), model: file.model, filename: file.filename, edited: Date.now(),
     project: {
       frames: data.frames, frameNames: data.frameNames, selected: data.selected, fps: data.fps,
-      mode: data.mode, draft: Object.fromEntries(draftFields.map(key => [key, data.draft[key]])),
+      mode: data.mode, story: data.story, draft: Object.fromEntries(draftFields.map(key => [key, data.draft[key]])),
       response: data.response, presetTitle: data.presetTitle, exportedFilename: data.exportedFilename ?? file.filename
     }
   };
@@ -1651,17 +1659,20 @@ importProjectForm.addEventListener('submit', async event => {
     importProjectError(error.message);
     return;
   }
-  const { entry, project } = imported;
+  if (saveImportedProject(imported, importProjectError)) importProjectDialog.close();
+});
+
+function saveImportedProject({ entry, project }, reportError) {
   const saved = readRecentProjects();
   saved.projects.unshift(entry);
   saved.active[entry.model] = entry.id;
   try {
     if (!writeRecentProjects(saved, { evictOldest: false })) {
-      importProjectError('There is not enough space to import this project. Delete a saved project and try again.');
+      reportError('There is not enough space to import this project. Delete a saved project and try again.');
       return;
     }
   } catch (_) {
-    importProjectError('The browser could not save this project. Check available browser storage and try again.');
+    reportError('The browser could not save this project. Check available browser storage and try again.');
     return;
   }
 
@@ -1669,9 +1680,9 @@ importProjectForm.addEventListener('submit', async event => {
   sessionProjects.set(entry.model, project);
   rememberPreferredModel();
   renderRecentProjects(saved);
-  importProjectDialog.close();
   projectStatus('Imported ' + entry.filename + '.');
-});
+  return true;
+}
 
 recentProjects.addEventListener('change', () => {
   const id = recentProjects.value;

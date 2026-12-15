@@ -307,3 +307,14 @@ footer strong { color: var(--text); font-weight: 600; }
   box-shadow: 0 6px 18px #0009;
 }
 .export-options-panel button { width: 100%; text-align: start; }
+
+#link-preview { display: block; width: 100%; max-height: 45vh; object-fit: contain; image-rendering: pixelated; background: black; }
+#link-dialog .actions { flex-wrap: wrap; }
+#link-dialog #link-error { color: #ffaaa9; }
+
+#story, #story details, #story label { min-width: 0; overflow-wrap: anywhere; }
+#story summary { cursor: pointer; padding: .65rem 0; font-weight: 600; }
+#story label, #story details, #story button { display: block; margin-block: .5rem; }
+#story :is(select, input, textarea) { display: block; width: 100%; min-width: 0; }
+#story details details { padding-inline-start: .6rem; border-inline-start: 2px solid currentColor; }
+#story [hidden] { display: none; }

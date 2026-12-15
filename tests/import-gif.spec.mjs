@@ -21,6 +21,8 @@ test.beforeEach(async ({ page }) => {
   });
   await page.reload();
   await page.getByLabel('What should appear and how should it move?').fill('A blue pixel moves across the grid');
+  await page.locator('#advanced > summary').click();
+  await page.locator('#technical > summary').click();
   await page.getByRole('spinbutton', { name: 'Animation frames' }).fill('60');
   await page.getByRole('button', { name: 'Copy AI prompt' }).click();
 });
@@ -215,4 +217,163 @@ test('diagnoses the malformed Gemini snowman frame boundary and imports the corr
   await expect(feedback).toContainText('8 valid 40 × 12 frames');
   await replace.click();
   await expect(count).toHaveText('8 frames');
+});
+
+test('plans the snowman story in seconds and retains hidden scenes', async ({ page }) => {
+  const field = key => page.locator('[data-story="' + key + '"]');
+  await field('priority').selectOption('auto');
+  await field('parts').selectOption('3');
+  await page.locator('#beats > summary').click();
+  await field('text0').fill('Tip hat');
+  await field('text2').fill('Fox sniffs');
+  await field('text4').fill('Wave and exit');
+  await field('parts').selectOption('1');
+  await field('parts').selectOption('3');
+  await field('move1').selectOption('Pan');
+  await field('move3').selectOption('Cut');
+  await field('timing').selectOption('Custom');
+  for (const [i, seconds] of [3,2,4,0,4,2].entries()) {
+    if (seconds) await field('time' + i).fill(String(seconds));
+  }
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.locator('#copy-animation').click();
+  const prompt = await page.evaluate(() => navigator.clipboard.readText());
+  for (const text of ['1–18','19–30','31–54','55–78','79–90','Wave and exit']) expect(prompt).toContain(text);
+  await checkResponse(page, JSON.stringify({ ...animation, frames: animation.frames.concat(animation.frames.slice(0,30)) }));
+  await page.locator('#replace-art').click();
+  await expect(page.locator('#frame-count')).toHaveText('90 frames');
+  await page.reload();
+  await expect(page.locator('#advanced')).not.toHaveAttribute('open', '');
+  await expect(field('text4')).toHaveValue('Wave and exit');
+  await expect(page.locator('#beat-preview')).toContainText('Total 15 s');
+});
+
+test('camera instructions ignore dormant choices and reverse within budget', async ({ page }) => {
+  const field = key => page.locator('[data-story="' + key + '"]');
+  await page.locator('#camera > summary').click();
+  await field('camera').selectOption('Pan');
+  await field('pan').selectOption('Right');
+  await field('camera').selectOption('Fixed');
+  await expect(field('pan')).toBeHidden();
+  await page.locator('#beats > summary').click();
+  await field('loop').selectOption('Reverse');
+  for (const n of [60,61]) {
+    await field('count').fill(String(n));
+    await page.locator('#copy-animation').click();
+    const prompt = await page.locator('#built-prompt').inputValue();
+    expect(prompt).toContain('Scene camera: Fixed');
+    expect(prompt).not.toContain('Pan Right');
+    expect(prompt).toContain('32–' + n);
+    expect(prompt.includes('holding the apex')).toBe(n === 61);
+  }
+});
+
+for (const [model, width] of [['H6811',40],['H6810',20]]) {
+  for (const rate of [4,6]) test(model + ' round trips 120 frames at ' + rate + ' FPS', async ({ page }) => {
+    const el = id => page.locator('#' + id);
+    if (model !== 'H6811') {
+      await el('net-model').selectOption(model);
+      await el('prompt-mode').click();
+      await el('art-prompt').fill('Snow');
+      await page.locator('#advanced > summary').click();
+      await page.locator('#technical > summary').click();
+    }
+    await el('chat-frames').fill('120');
+    await page.locator('[data-story="rate"]').selectOption(String(rate));
+    await el('copy-animation').click();
+    const data = { palette: { A: '#FFFFFF' }, background: [],
+      frames: Array.from({length:120}, (_, i) => [[i % width, Math.floor(i / width), 'A']]) };
+    await checkResponse(page, JSON.stringify(data));
+    await el('replace-art').click();
+    await expect(el('speed')).toHaveValue(String(rate));
+    await el('play').click();
+    await expect(el('play')).toHaveAttribute('aria-pressed', 'true');
+    await el('play').click();
+    const pending = page.waitForEvent('download');
+    await el('recent-projects').selectOption('download');
+    const buffer = await readFile(await (await pending).path());
+    await page.reload();
+    await expect(el('frame-count')).toHaveText('120 frames');
+    await el('recent-projects').selectOption('import');
+    await el('project-file').setInputFiles({ name:'story.json', mimeType:'application/json', buffer });
+    await page.locator('#import-project-form [type="submit"]').click();
+    await expect(el('import-project-dialog')).toBeHidden();
+    await expect(el('chat-frames')).toHaveValue('120');
+    const download = page.waitForEvent('download');
+    await el('export').click();
+    const gif = parseGIF(Uint8Array.from(await readFile(await (await download).path())).buffer);
+    expect([gif.lsd.width,gif.lsd.height]).toEqual([width,12]);
+    const decoded = decompressFrames(gif,true);
+    expect(decoded).toHaveLength(120);
+    expect(decoded.reduce((sum,frame) => sum + frame.delay,0)).toBe(120000 / rate);
+    expect(decoded.map(frame => frame.patch.findIndex((value,i) => i % 4 === 0 && value > 0) / 4))
+      .toEqual(Array.from({length:120}, (_, i) => i));
+  });
+}
+
+test('technical overrides show corrections and constrain only the request', async ({ page }) => {
+  const field = key => page.locator('[data-story="' + key + '"]');
+  await field('seconds').selectOption('20');
+  await field('rate').selectOption('8');
+  await expect(page.locator('#story-status')).toContainText('160 frames');
+  await page.locator('#shorter').click();
+  await field('cap').fill('3');
+  await page.locator('#copy-animation').click();
+  const prompt = await page.locator('#built-prompt').inputValue();
+  expect(prompt).toContain('"maxProperties": 3');
+  expect(prompt).toContain('120 frames');
+  await expect(page.locator('#story-prompt')).toHaveValue(prompt);
+});
+
+test('beginner path and keyboard disclosure work at 320px and desktop', async ({ page }) => {
+  await page.locator('#story-reset').click();
+  for (const width of [320,1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.reload();
+    await expect(page.locator('#chat-frames')).toBeHidden();
+    const advanced = page.locator('#advanced > summary');
+    await advanced.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#chat-frames')).toBeHidden();
+    await expect(page.locator('#camera > summary')).toBeVisible();
+    await page.locator('#technical > summary').click();
+    await page.locator('[data-story="colors"]').fill('bad');
+    await advanced.click();
+    await page.locator('#copy-animation').click();
+    await expect(page.locator('[data-story="colors"]')).toBeFocused();
+    await page.locator('#story-reset').click();
+    await page.locator('#copy-animation').click();
+    await expect(page.locator('#built-prompt')).toHaveValue(/exactly 30 frames/);
+    const rect = await page.locator('#story').boundingBox();
+    expect(rect.x + rect.width).toBeLessThanOrEqual(width + 1);
+  }
+  await page.locator('#net-model').selectOption('H70B8');
+  await page.locator('#prompt-mode').click();
+  await page.locator('#art-prompt').fill('Twinkling lights');
+  await page.locator('#copy-animation').click();
+  await expect(page.locator('#built-prompt')).toHaveValue(/32 × 48/);
+});
+
+test('manual copy stays in Studio and selects the prompt when clipboard access fails', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('popup', () => errors.push('Unexpected popup'));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw Error('Denied'); } } });
+  });
+  for (const width of [320,1280]) {
+    await page.setViewportSize({width, height:800});
+    await page.reload();
+    await expect(page.locator('#create-chatgpt')).toHaveCount(0);
+    await page.locator('#advanced > summary').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#copy-animation')).toBeFocused();
+    await page.keyboard.press('Enter');
+    const manual = page.locator('#built-prompt');
+    await expect(manual).toBeVisible();
+    await expect(manual).toBeFocused();
+    expect(await manual.evaluate(el => el.selectionStart === 0 && el.selectionEnd === el.value.length && !!el.value)).toBe(true);
+    await expect(page.getByRole('link', {name:'ChatGPT', exact:true})).toHaveAttribute('href','https://chatgpt.com/');
+  }
+  expect(errors).toEqual([]);
 });

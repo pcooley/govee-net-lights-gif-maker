@@ -18,7 +18,10 @@
 <script defer src="ai-tutorial.js"></script>
 <script defer src="light-models.js"></script>
 <script defer src="curtain-presets.js"></script>
+<script defer src="story-plan.js"></script>
+<script defer src="story-editor.js"></script>
 <script defer src="studio.js"></script>
+<script defer src="animation-link.js"></script>
 </head>
 <body>
 <header class="header">
@@ -42,6 +45,19 @@
   </div>
   <p id="project-status" role="status" hidden></p>
 </header>
+<dialog class="project-dialog" id="link-dialog" aria-labelledby="link-title">
+  <form method="dialog">
+    <h2 id="link-title">Animation preview</h2>
+    <p id="link-details" role="status"></p>
+    <canvas id="link-preview" aria-label="Linked animation" hidden></canvas>
+    <p id="link-error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="button" id="link-play" hidden>Play</button>
+      <button class="button" autofocus>Cancel</button>
+      <button type="button" class="primary" id="link-save" hidden>Save as new project</button>
+    </div>
+  </form>
+</dialog>
 <dialog class="project-dialog" id="import-project-dialog" aria-labelledby="import-project-title">
   <form id="import-project-form">
     <h2 id="import-project-title">Import project JSON</h2>
@@ -186,9 +202,80 @@
           </li>
           <li class="prompt-step">
             <h3>Build the AI prompt</h3>
-            <label for="chat-frames">Animation frames</label>
-            <input id="chat-frames" type="number" min="2" max="60" step="1" value="20" required aria-describedby="chat-frame-range">
-            <p id="chat-frame-range" class="metadata">Choose 2–60 frames.</p>
+            <div id="story">
+              <label>Format<select data-story="parts"><option value="1">Single scene</option><option value="2">Two-part story</option><option value="3">Three-part story</option></select></label>
+              <label>Duration<select data-story="seconds"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label>
+              <input type="hidden" data-story="explicit" value="0">
+              <p role="status" id="story-status"></p>
+              <details id="advanced"><summary>Advanced story settings</summary>
+                <details id="beats"><summary>Storyboard &amp; timing</summary>
+                  <p>Leave a scene blank to use your idea. Change the format above to add or remove scenes.</p>
+                  <label>Arrange seconds<select data-story="timing"><option>Automatic</option><option>Custom</option></select></label>
+                  <div id="slot0">
+                    <label><span id="beat0"></span><textarea rows="2" maxlength="280" data-story="text0"></textarea></label>
+                    <label>Seconds<input type="number" data-story="time0" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot1">
+                    <label>Transition 1<select data-story="move1"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option><option>Pan left</option><option>Pan right</option><option>Fade</option><option>Match cut</option><option>Pixel dissolve</option><option>Zoom</option><option>Rotate</option></select></label>
+                    <label>Seconds<input type="number" data-story="time1" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot2">
+                    <label><span id="beat2"></span><textarea rows="2" maxlength="280" data-story="text2"></textarea></label>
+                    <label>Seconds<input type="number" data-story="time2" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot3">
+                    <label>Transition 2<select data-story="move3"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option><option>Pan left</option><option>Pan right</option><option>Fade</option><option>Match cut</option><option>Pixel dissolve</option><option>Zoom</option><option>Rotate</option></select></label>
+                    <label>Seconds<input type="number" data-story="time3" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot4">
+                    <label><span id="beat4"></span><textarea rows="2" maxlength="280" data-story="text4"></textarea></label>
+                    <label>Seconds<input type="number" data-story="time4" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot5">
+                    <label>Loop return<select data-story="loop"><option>Auto</option><option>Seamless</option><option>Return pan</option><option>Continuous journey</option><option>Reverse</option><option>Pause and repeat</option><option>Fade and restart</option></select></label><p id="loop-hint"></p>
+                    <label>Seconds<input type="number" data-story="time5" min="0" max="60" step="any"></label>
+                  </div>
+                  <button type="button" class="button compact" id="arrange">Auto-arrange timing</button>
+                  <p id="beat-preview" style="white-space:pre-line"></p>
+                </details>
+                <details id="camera"><summary>Camera &amp; animation</summary>
+                  <label>Camera during scenes<select data-story="camera"><option>Director’s choice</option><option>Fixed</option><option>Pan</option><option>Follow</option><option>Zoom in</option><option>Zoom out</option><option>Parallax</option><option>Tilt</option><option>Rotate</option></select></label>
+                  <p id="camera-tip"></p>
+                  <div id="pan-options"><label>Direction<select data-story="pan"><option>Auto</option><option>Left</option><option>Right</option></select></label><label>Speed<select data-story="pace"><option>Natural</option><option>Gentle</option><option>Fast</option></select></label><label>Distance<select data-story="travel"><option>Medium</option><option>Small</option><option>Large</option></select></label></div>
+                  <div id="tilt-options"><label>Vertical direction<select data-story="tilt"><option>Up</option><option>Down</option></select></label></div>
+                  <div id="rotate-options"><label>Rotate<select data-story="subject"><option>Object</option><option>Character</option><option>Whole scene</option></select></label><label>Spin<select data-story="spin"><option>Clockwise</option><option>Counterclockwise</option></select></label><label>Degrees<select data-story="angle"><option>45</option><option>90</option><option>180</option><option>360</option></select></label></div>
+                  <label>Personality<select data-story="style"><option>Playful</option><option>Cozy</option><option>Cinematic</option><option>Energetic</option><option>Magical</option><option>Retro arcade</option><option>Natural</option></select></label>
+                  <label>Anticipation · Bend before a jump<select data-story="anticipate"><option>On</option><option>Off</option></select></label>
+                  <label>Ease · Start and stop smoothly<select data-story="ease"><option>On</option><option>Off</option></select></label>
+                  <label>Reaction · Pause for a smile<select data-story="react"><option>On</option><option>Off</option></select></label>
+                  <label>Secondary motion · Bounce a scarf<select data-story="secondary"><option>On</option><option>Off</option></select></label>
+                  <label>Environment · Drift clouds<select data-story="weather"><option>On</option><option>Off</option></select></label>
+                  <label>Squash and stretch · Compress on landing<select data-story="stretch"><option>Auto</option><option>On</option><option>Off</option></select></label>
+                  <label>Shake · Emphasize impact<select data-story="shake"><option>Off</option><option>On</option></select></label>
+                  <label>Slow motion · Linger on action<select data-story="slow"><option>Off</option><option>On</option></select></label>
+                  <label>Freeze frame · Hold a pose<select data-story="freeze"><option>Off</option><option>On</option></select></label>
+                  <p>Set transitions and the loop in Storyboard &amp; timing. Effects share the existing time.</p>
+                </details>
+                <details id="technical"><summary>Technical settings</summary>
+                  <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="duration">Duration priority</option><option value="frames">Frame priority</option></select></label>
+                  <label for="chat-frames">Animation frames</label>
+                  <input data-story="count" id="chat-frames" type="number" min="2" max="120" value="30">
+                  <p>Enter 2–120 frames to calculate duration instead. Changing Duration returns to automatic timing from frame priority.</p>
+                  <p>FPS means pictures per second. At 6 FPS you get 20 seconds. At 4 FPS you get 30.</p>
+                  <label>Pictures per second<select data-story="rate"><option value="2">2 FPS · Stop motion</option><option value="4">4 FPS · Gentle</option><option value="6" selected>6 FPS · Natural</option><option value="8">8 FPS · Smooth</option><option value="10">10 FPS · Fast</option><option value="12">12 FPS · Action</option><option value="15">15 FPS · Very smooth</option><option value="20">20 FPS · High speed</option></select></label>
+                  <p id="budget" style="white-space:pre-line"></p>
+                  <div id="correct"><button type="button" class="button compact" id="slower">20 seconds at 6 FPS</button><button class="button compact" type="button" id="shorter">15 seconds at 8 FPS</button></div>
+                  <label>Maximum colors<input type="number" min="1" max="12" data-story="cap" value="12"></label>
+                  <label>Preferred colors (optional, space-separated #RRGGBB)<input data-story="colors" maxlength="96" placeholder="#FF8844 #3366FF"></label>
+                  <label>Scenery<select data-story="background"><option>Shared</option><option>Scene-specific</option></select></label>
+                  <label>Character movement<select data-story="entry"><option>As described</option><option>Enter from outside</option><option>Exit completely</option><option>Enter and exit completely</option></select></label>
+                  <label>Environment<select data-story="wrap"><option>As described</option><option>Wrap scenery</option><option>Clip scenery</option></select></label>
+                  <p>We request the whole animation in one reply. If the link is too large, paste the complete JSON.</p>
+                  <label>Copy AI prompt preview<textarea id="story-prompt" readonly rows="7"></textarea></label>
+                </details>
+                <button type="button" class="button compact" id="story-reset">Restore automatic settings</button>
+              </details>
+            </div>
             <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
             <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
             <p id="copy-feedback" class="prompt-feedback" role="status"></p>
@@ -196,7 +283,7 @@
           </li>
           <li class="prompt-step" id="run-prompt-step" hidden>
             <h3>Run it in your AI chat</h3>
-            <p>Paste the prompt into ChatGPT, Claude, or Gemini. Send it, then copy the full JSON response.</p>
+            <p>Paste the prompt into your AI chat, send it, then paste the JSON response here.</p>
             <div class="examples" id="tutorial-chat-links" aria-label="Open an AI chat">
               <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
               <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>

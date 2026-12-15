@@ -12,12 +12,12 @@ const aiTutorial = (() => {
     copy: {
       target: 'copy-animation',
       title: 'Copy the AI prompt',
-      tip: 'Select Copy AI prompt. Netlight Studio adds the instructions your AI needs to make an animation.'
+      tip: 'Choose a story format and duration or keep the suggestions. Select Copy AI prompt. Netlight Studio adds the instructions your AI needs to make an animation.'
     },
     chat: {
       target: 'tutorial-chat-links',
       title: 'Send the prompt to your AI chat',
-      tip: 'Open one of the chat tools below in a new tab. Paste the prompt into the chat and send it. When the reply is ready, copy the entire response and come back here. If the prompt did not copy automatically, copy the selected text first.',
+      tip: 'Open one of the chat tools below in a new tab. Paste the prompt into the chat and send it. Copy the JSON response and come back here. If the prompt did not copy automatically, copy the selected text first.',
       next: 'paste', nextLabel: 'I copied the response'
     },
     paste: {
