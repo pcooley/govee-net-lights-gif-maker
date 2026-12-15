@@ -208,6 +208,36 @@
               <input type="hidden" data-story="explicit" value="0">
               <p role="status" id="story-status"></p>
               <details id="advanced"><summary>Advanced story settings</summary>
+                <details id="beats"><summary>Storyboard &amp; timing</summary>
+                  <p>Leave a scene blank to use your idea. Change the format above to add or remove scenes.</p>
+                  <label>Arrange seconds<select data-story="timing"><option>Automatic</option><option>Custom</option></select></label>
+                  <div id="slot0">
+                    <label><span id="beat0"></span><textarea rows="2" maxlength="280" data-story="text0"></textarea></label>
+                    <label>Seconds<input type="number" data-story="time0" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot1">
+                    <label>Transition 1<select data-story="move1"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option></select></label>
+                    <label>Seconds<input type="number" data-story="time1" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot2">
+                    <label><span id="beat2"></span><textarea rows="2" maxlength="280" data-story="text2"></textarea></label>
+                    <label>Seconds<input type="number" data-story="time2" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot3">
+                    <label>Transition 2<select data-story="move3"><option>Auto</option><option>Cut</option><option>Continuous</option><option>Pan</option></select></label>
+                    <label>Seconds<input type="number" data-story="time3" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot4">
+                    <label><span id="beat4"></span><textarea rows="2" maxlength="280" data-story="text4"></textarea></label>
+                    <label>Seconds<input type="number" data-story="time4" min="0" max="60" step="any"></label>
+                  </div>
+                  <div id="slot5">
+                    <label>Loop return<select data-story="loop"><option>Auto</option><option>Seamless</option><option>Return pan</option></select></label>
+                    <label>Seconds<input type="number" data-story="time5" min="0" max="60" step="any"></label>
+                  </div>
+                  <button type="button" class="button compact" id="arrange">Auto-arrange timing</button>
+                  <p id="beat-preview" style="white-space:pre-line"></p>
+                </details>
                 <details id="technical"><summary>Technical settings</summary>
                   <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="frames">Frame priority</option></select></label>
                   <label for="chat-frames">Animation frames</label>
