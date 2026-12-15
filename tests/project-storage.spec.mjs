@@ -177,3 +177,18 @@ test('two tabs keep their own model selection when reloaded', async ({ page, con
   await other.reload();
   await expect(other.locator('#net-model')).toHaveValue('H70B8');
 });
+
+test('older browsers can reopen compressed records using the local decoder', async ({ page }) => {
+  await page.goto(url);
+  await ready(page);
+  await page.evaluate(async () => {
+    const frames = Array.from({length:120}, () => Array(480).fill(0x8844ff));
+    await projectStore.write({ id:'older', model:'H6811', filename:'purple.gif', edited:1 },
+      { frames, fps:4, mode:'draw', response:'purple', frameNames:frames.map(() => 'purple') });
+  });
+  await expect.poll(() => page.evaluate(async () => (await projectStore.list()).projects[0].bytes)).toBeLessThan(5000);
+  await page.addInitScript(() => { window.DecompressionStream = undefined; });
+  await page.reload();
+  await expect(page.locator('#frame-count')).toHaveText('120 frames');
+  expect(await page.evaluate(() => frames[119][479])).toBe(0x8844ff);
+});

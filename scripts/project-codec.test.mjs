@@ -37,3 +37,21 @@ test('packed rows, bounded decompression and malformed input', async () => {
   assert.deepEqual(await codec.unpack({...sparse, encoding:'xor-gzip',data:gzipSync(sparse.data)},net),
     [Array(480).fill(0),Array(480).fill(0)]);
 });
+
+test('fallback opens gzip projects and enforces the same size limit', async () => {
+  const profile = models.get('H6811');
+  const frames = Array.from({length:120}, (_, i) => Array(480).fill(i % 3));
+  const raw = codec.pack(frames, profile);
+  const compressed = await codec.compress(raw);
+  assert.notEqual(compressed.encoding, 'raw');
+  const native = globalThis.DecompressionStream;
+  try {
+    globalThis.DecompressionStream = undefined;
+    assert.equal(await codec.compress(raw), raw);
+    assert.deepEqual(await codec.fromFile(codec.portable(compressed), profile), frames);
+    await assert.rejects(codec.unpack({...compressed, data:compressed.data.slice(0,-1)}, profile));
+    await assert.rejects(codec.unpack({...compressed, data:gzipSync(Buffer.alloc(1000000))}, profile));
+  } finally {
+    globalThis.DecompressionStream = native;
+  }
+});

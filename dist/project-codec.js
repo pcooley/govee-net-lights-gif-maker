@@ -51,8 +51,34 @@ const projectCodec = (() => {
     return best;
   }
 
+  // Load the local, pinned decoder only on browsers missing native gzip.
+  let decoder;
+  function fallbackDecoder() {
+    if (typeof module === 'object' && module.exports) return require('./vendor/pako-inflate.js');
+    decoder ||= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'vendor/pako-inflate.js';
+      script.onload = () => resolve(globalThis.pako);
+      script.onerror = () => reject(Error('Could not load the project decoder.'));
+      document.head.append(script);
+    });
+    return decoder;
+  }
+
   async function inflate(bytes, size) {
-    if (!globalThis.DecompressionStream) throw Error('Open this compressed project in a browser with gzip support.');
+    if (!globalThis.DecompressionStream) {
+      const { Inflate } = await fallbackDecoder();
+      const inflater = new Inflate({ windowBits: 31, chunkSize: 8192 });
+      const result = new Uint8Array(size);
+      let offset = 0;
+      inflater.onData = chunk => {
+        check(offset + chunk.length <= size);
+        result.set(chunk, offset);
+        offset += chunk.length;
+      };
+      check(inflater.push(bytes, true) && inflater.ended && !inflater.err && offset === size);
+      return result;
+    }
     const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
     const result = new Uint8Array(size);
     let pos = 0;
