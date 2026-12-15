@@ -11,7 +11,7 @@ function json(body, status = 200, headers = {}) {
 }
 
 async function readInput(request) {
-  // This endpoint only needs an example and a time zone, even for requests with no Content-Length.
+  // This endpoint accepts an example, time zone and optional story settings, even for requests with no Content-Length.
   if (!request.body) throw new Error('A JSON body is required');
   const reader = request.body.getReader();
   const decoder = new TextDecoder();
@@ -28,6 +28,26 @@ async function readInput(request) {
     text += decoder.decode(value, { stream: true });
   }
   return JSON.parse(text + decoder.decode());
+}
+
+// Only send validated controls to the model. Never forward free-form project text.
+function storyContext(story) {
+  if (story === undefined) return null;
+  const { parts, fps, frames, scenes, style, camera, loop, transitions, entry, colors } = story;
+  const moves = ['Cut','Continuous','Pan','Pan left','Pan right','Fade','Match cut','Pixel dissolve','Zoom','Rotate','Director’s choice'];
+  if (![1,2,3].includes(parts) || ![2,4,6,8,10,12,15,20].includes(fps) ||
+      !Number.isInteger(frames) || frames < Math.max(2, parts) || frames > 120 ||
+      !Array.isArray(scenes) || scenes.length !== parts || scenes.some(n => !Number.isInteger(n) || n < 1) ||
+      scenes.reduce((a,b) => a + b, 0) > frames ||
+      !Array.isArray(transitions) || transitions.length !== parts - 1 || transitions.some(t => !moves.includes(t)) ||
+      !['Playful','Cozy','Cinematic','Energetic','Magical','Retro arcade','Natural'].includes(style) ||
+      !['Director’s choice','Fixed','Pan','Follow','Zoom in','Zoom out','Parallax','Tilt','Rotate'].includes(camera) ||
+      !['Cut','Seamless','Return pan','Continuous journey','Reverse','Pause and repeat','Fade and restart'].includes(loop) ||
+      !['As described','Enter from outside','Exit completely','Enter and exit completely'].includes(entry) ||
+      !Number.isInteger(colors) || colors < 1 || colors > 12) throw new Error('Invalid story settings');
+  const seconds = n => Number((n / fps).toFixed(3));
+  return { parts, fps, frames, seconds: seconds(frames), sceneSeconds: scenes.map(seconds),
+    style, camera, loop, transitions, entry, maxColors: colors };
 }
 
 function localContext(timeZone, date = new Date()) {
@@ -81,6 +101,7 @@ export default {
     let input;
     let context;
     let profile;
+    let story;
     try {
       input = await readInput(request);
       if (!seedCategories.has(input?.seed) || typeof input.timeZone !== 'string' || !input.timeZone) {
@@ -89,6 +110,7 @@ export default {
       const modelId = input.model ?? 'H6811';
       profile = lightModels.get(modelId);
       if (!profile) return json({ error: 'Choose a supported light model.' }, 400);
+      story = storyContext(input.story);
       context = localContext(input.timeZone);
     } catch (_) {
       return json({ error: 'Invalid inspiration request.' }, 400);
@@ -107,15 +129,20 @@ export default {
         if (reservation.status !== 204) throw new Error('Could not reserve AI capacity');
       }
 
+      const parts = story?.parts ?? 1;
+      const format = parts === 1 ? 'Return one short sentence describing a single looping scene.' :
+        'Tell one connected story in exactly ' + parts + ' distinct beats (' +
+        (parts === 2 ? 'setup then reaction' : 'beginning, event, payoff') +
+        '). Keep the same characters. Separate beats with | and use no numbering or labels.';
       const result = await env.AI.run(model, {
         messages: [
           {
             role: 'system',
-            content: 'Write one original animation idea for a ' + profile.width + ' × ' + profile.height + ' LED display. Make it cheerful, warm, family-friendly, and inspired by 8-bit pixel art. Use simple silhouettes, a few bold colors, and one easy-to-read action that loops smoothly. The idea should make sense at a glance from across the street. Treat the seed as inspiration and change the subject or action. Use the supplied date, season, and time for mood, without assuming a movable holiday falls on the given day. Avoid text inside the scene, strobe effects, brands, and existing game characters. Return only the prompt as one plain-text sentence, at most 220 characters.'
+            content: 'Write one original animation idea for a ' + profile.width + ' × ' + profile.height + ' LED display. Make it family-friendly and inspired by 8-bit pixel art. Use simple silhouettes, a few bold colors, and one readable action per beat. Match the supplied story settings, pace each beat to its scene duration and make the ending fit the loop. The idea should make sense at a glance from across the street. Treat the seed as inspiration and change the subject or action. Use the supplied date, season, and time for mood, without assuming a movable holiday falls on the given day. Avoid text inside the scene, strobe effects, brands, and existing game characters. Return only plain text, at most 220 characters total. ' + format
           },
           {
             role: 'user',
-            content: JSON.stringify({ seed: input.seed, category: seedCategories.get(input.seed), ...context })
+            content: JSON.stringify({ seed: input.seed, category: seedCategories.get(input.seed), ...context, story: story ?? undefined })
           }
         ],
         temperature: 0.85,
@@ -126,7 +153,13 @@ export default {
       if (!idea || idea.length > 280 || idea.includes('```') || seedCategories.has(idea)) {
         return json({ error: 'The model did not return a usable new prompt.' }, 502);
       }
-      return json({ prompt: idea });
+      if (parts === 1) return json({ prompt: idea });
+      const beats = idea.split(/\s*\|\s*|\s+(?=[123][.)]\s)/).map(text => text.replace(/^[123][.)]\s*/, '').trim());
+      const prompt = beats.map((beat, i) => (i + 1) + '. ' + beat).join(' ');
+      if (beats.length !== parts || beats.some(beat => !beat) || new Set(beats).size !== parts || prompt.length > 280) {
+        return json({ error: 'The idea did not match the story format.' }, 502);
+      }
+      return json({ prompt });
     } catch (_) {
       return json({ error: 'Inspiration is unavailable.' }, 503);
     }
