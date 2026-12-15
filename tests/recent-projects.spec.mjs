@@ -1,7 +1,11 @@
 import { test, expect } from '@playwright/test';
 
 const editorUrl = new URL('../dist/index.html', import.meta.url).href;
-const storageKey = 'netlight-studio-recent-projects-v1';
+const savedProjects = page => page.evaluate(async () => {
+  await projectsReady;
+  await pendingSave;
+  return projectStore.list();
+});
 
 test('recalls separate edits by filename, local time, and model', async ({ page }) => {
   await page.goto(editorUrl);
@@ -15,10 +19,11 @@ test('recalls separate edits by filename, local time, and model', async ({ page 
   const downloadEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export GIF' }).click();
   const filename = (await downloadEvent).suggestedFilename();
-  const first = await page.evaluate(key => {
-    const { id, edited } = JSON.parse(localStorage.getItem(key)).projects[0];
+  const first = await page.evaluate(async () => {
+    await pendingSave;
+    const { id, edited } = (await projectStore.list()).projects[0];
     return { id, labelTime: new Date(edited).toLocaleString() };
-  }, storageKey);
+  });
   await expect(projects.locator('option').filter({ hasText: filename })).toHaveText(
     filename + ' · ' + first.labelTime + ' · H6811'
   );
@@ -44,7 +49,7 @@ test('recalls separate edits by filename, local time, and model', async ({ page 
   await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Happy holidays');
 });
 
-test('evicts oldest projects inside the 1 MB budget and keeps the previous save on an oversized edit', async ({ page }) => {
+test('retains all projects beyond the old 1 MB budget', async ({ page }) => {
   await page.goto(editorUrl);
   const projects = page.getByLabel('Recent projects');
   const putResponse = count => page.locator('#art-data').evaluate((field, size) => {
@@ -53,24 +58,22 @@ test('evicts oldest projects inside the 1 MB budget and keeps the previous save 
   }, count);
 
   await putResponse(200_000);
-  const oldest = await projects.locator('option').last().getAttribute('value');
+  const oldest = (await savedProjects(page)).projects[0].id;
   for (let i = 0; i < 2; i++) {
     await projects.selectOption('new');
     await putResponse(200_000);
   }
-  const snapshot = await page.evaluate(key => localStorage.getItem(key), storageKey);
-  expect(2 * (storageKey.length + snapshot.length)).toBeLessThanOrEqual(1_000_000);
-  expect(JSON.parse(snapshot).projects).toHaveLength(2);
-  expect(JSON.parse(snapshot).projects.map(project => project.id)).not.toContain(oldest);
-
   await putResponse(510_000);
-  await expect(page.locator('#project-status')).toContainText('too large to save');
-  expect(await page.evaluate(key => localStorage.getItem(key), storageKey)).toBe(snapshot);
+  const snapshot = await savedProjects(page);
+  expect(snapshot.projects).toHaveLength(3);
+  expect(snapshot.projects.map(project => project.id)).toContain(oldest);
+  await page.reload();
+  await expect(page.locator('#art-data')).toHaveValue('x'.repeat(510_000));
 });
 
-test('keeps the editor usable when local storage refuses writes', async ({ page }) => {
+test('keeps the editor usable when IndexedDB is blocked', async ({ page }) => {
   await page.addInitScript(() => {
-    Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };
+    IDBFactory.prototype.open = () => { throw new DOMException('Blocked', 'SecurityError'); };
   });
   await page.goto(editorUrl);
   await page.getByRole('button', { name: 'Blank frame' }).click();
@@ -81,7 +84,7 @@ test('keeps the editor usable when local storage refuses writes', async ({ page 
 test('cancels or deletes a chosen saved project from Recent projects', async ({ page }) => {
   await page.goto(editorUrl);
   const projects = page.getByLabel('Recent projects');
-  const saved = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), storageKey);
+  const saved = () => savedProjects(page);
   await expect(projects.locator('option[value="delete"]')).toHaveCount(0);
 
   await projects.selectOption('new');
@@ -115,7 +118,8 @@ test('cancels or deletes a chosen saved project from Recent projects', async ({ 
   await expect(page.locator('#frame-count')).toHaveText('1 frame');
   expect(await saved()).toEqual({ active: {}, projects: [] });
   await page.reload();
-  await expect(projects.locator('option')).toHaveCount(4);
+  await expect(projects.locator('option[value="delete"]')).toHaveCount(0);
+  expect((await saved()).projects).toHaveLength(0);
 });
 
 test('shares an editable project across browser contexts', async ({ page, browser }) => {
@@ -166,19 +170,19 @@ test('shares an editable project across browser contexts', async ({ page, browse
     await target.getByRole('button', { name: 'Blank frame' }).click();
     await expect(target.locator('#frame-count')).toHaveText('3 frames');
 
-    const readSaved = () => target.evaluate(key => localStorage.getItem(key), storageKey);
+    const readSaved = () => savedProjects(target);
     const before = await readSaved();
     await importFile({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{') });
     await expect(dialog.getByRole('alert')).toContainText('does not contain valid JSON');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
-    expect(await readSaved()).toBe(before);
+    expect(await readSaved()).toEqual(before);
 
     await target.evaluate(() => {
-      Storage.prototype.setItem = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };
+      IDBObjectStore.prototype.put = () => { throw new DOMException('Storage full', 'QuotaExceededError'); };
     });
     await importFile(file);
     await expect(dialog.getByRole('alert')).toContainText('could not save this project');
-    expect(await readSaved()).toBe(before);
+    expect(await readSaved()).toEqual(before);
     await expect(target.locator('#frame-count')).toHaveText('3 frames');
   } finally {
     await receiver.close();

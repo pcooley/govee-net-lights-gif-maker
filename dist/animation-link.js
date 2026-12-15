@@ -125,7 +125,7 @@ function setupAnimationLinks() {
     timer = setInterval(drawFrame, 1000 / linked.fps);
     playButton.textContent = 'Pause';
   };
-  saveButton.onclick = () => {
+  saveButton.onclick = async () => {
     const { frames, fps, model } = linked;
     const id = createProjectId();
     const project = {
@@ -136,7 +136,12 @@ function setupAnimationLinks() {
       id, model, edited: Date.now(), filename: 'chatgpt-' + model + '-' + id.slice(0, 6) + '.gif',
       project: { ...project, frames: encodeTimeline(frames) }
     };
-    if (saveImportedProject({ entry, project }, reportError)) dialog.close();
+    saveButton.disabled = true;
+    try {
+      if (await saveImportedProject({ entry, project }, reportError)) dialog.close();
+    } finally {
+      saveButton.disabled = false;
+    }
   };
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
@@ -148,4 +153,4 @@ function setupAnimationLinks() {
   openLink();
 }
 
-setupAnimationLinks();
+projectsReady.then(setupAnimationLinks);

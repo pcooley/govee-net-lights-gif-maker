@@ -15,15 +15,24 @@ for (const [label, curtain] of [['Net Lights', false], ['Curtain Lights & Lightw
 const preferenceKey = 'netlight-studio-preferred-model';
 const sessionProjects = new Map();
 const recentProjectsKey = 'netlight-studio-recent-projects-v1';
-const projectStorageLimit = 1_000_000;
-const curtainProjectStorageLimit = 2_000_000;
+let catalog = { active: {}, projects: [] };
+let revision;
+let durableRevision;
+let pendingSave = Promise.resolve();
+let inFlight;
+const pendingRevisions = new Set();
+const recoveryKey = 'netlight-studio-pending-v2';
+let unsaved = false;
+let storageAvailable = false;
+let switching = false;
 const creationModes = ['prompt', 'draw', 'preset', 'scroll'];
 const recentProjects = document.getElementById('recent-projects');
 let projectId;
 let exportedFilename;
 let modelId = 'H6811';
 try {
-  const savedModel = localStorage.getItem(preferenceKey);
+  // Keep independent tabs on their own model, even across immediate reloads.
+  const savedModel = sessionStorage.getItem(preferenceKey) || localStorage.getItem(preferenceKey);
   if (lightModels.has(savedModel)) modelId = savedModel;
 } catch (_) {
   // The default model also works when browser storage is blocked.
@@ -154,36 +163,16 @@ function validTimeline(project, { width, height }) {
       frame.every(pixel => Number.isInteger(pixel) && pixel >= 0 && pixel <= 0xffffff));
 }
 
-function readRecentProjects() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(recentProjectsKey));
-    if (saved && Array.isArray(saved.projects) && saved.active && typeof saved.active === 'object') {
-      return {
-        active: saved.active,
-        projects: saved.projects.filter(entry => entry && typeof entry.id === 'string' &&
-          lightModels.has(entry.model) && typeof entry.filename === 'string' &&
-          Number.isFinite(entry.edited) && entry.project)
-      };
-    }
-  } catch (_) {
-    // An inaccessible or malformed store should not prevent editing.
-  }
-  return { active: {}, projects: [] };
+async function refreshCatalog() {
+  const saved = await projectStore.list();
+  catalog = saved;
+  renderRecentProjects(saved);
+  return saved;
 }
 
-function writeRecentProjects(saved, { evictOldest = true } = {}) {
-  let encoded = JSON.stringify(saved);
-  const limit = saved.projects.some(entry => lightModels.get(entry.model)?.curtain)
-    ? curtainProjectStorageLimit : projectStorageLimit;
-  // Budget two bytes per UTF-16 code unit, including the storage key.
-  while (evictOldest && 2 * (recentProjectsKey.length + encoded.length) > limit && saved.projects.length > 1) {
-    const oldest = saved.projects.pop();
-    if (saved.active[oldest.model] === oldest.id) delete saved.active[oldest.model];
-    encoded = JSON.stringify(saved);
-  }
-  if (2 * (recentProjectsKey.length + encoded.length) > limit) return false;
-  localStorage.setItem(recentProjectsKey, encoded);
-  return true;
+function storageWarning(message) {
+  $('storage-warning').textContent = message;
+  $('storage-warning').hidden = !message;
 }
 
 function encodeTimeline(animation) {
@@ -211,23 +200,7 @@ function decodeProject(entry) {
   }
 }
 
-function legacyProject(id) {
-  try {
-    const profile = lightModels.get(id);
-    if (!profile.storage) return;
-    const old = JSON.parse(localStorage.getItem(profile.storage));
-    if (validTimeline(old, profile)) return old;
-  } catch (_) {
-    // Keep editing when browser storage is blocked or the old draft is invalid.
-  }
-}
-
-function restore() {
-  if (sessionProjects.has(modelId)) return sessionProjects.get(modelId);
-  const saved = readRecentProjects();
-  const entry = saved.projects.find(item => item.model === modelId && item.id === saved.active[modelId]);
-  const existing = (entry && decodeProject(entry)) || legacyProject(modelId);
-  if (existing) return existing;
+function starterProject() {
   const scene = model.curtain ? curtainPresetCatalog['Curtain Lights'][0] : starterScene;
   const frames = presetFramesForModel(scene);
   return { frames, frameNames: frames.map(() => scene[0]), selected: 0, fps: presetFps, starter: true };
@@ -237,31 +210,55 @@ function createProjectId() {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('');
 }
 
-function migrateLegacyProjects() {
-  const saved = readRecentProjects();
-  const migrated = [];
+async function migrateLegacyProjects() {
+  const failures = [];
+  async function migrate(key, entry, decode, active) {
+    try {
+      if (await projectStore.migrated(key)) return;
+      const project = decode();
+      if (!project || !validTimeline(project, lightModels.get(entry.model))) throw Error();
+      await projectStore.write(entry, project, key, active);
+    } catch {
+      failures.push(entry.filename || key);
+    }
+  }
   try {
-    for (const [id, profile] of lightModels) {
-      const old = legacyProject(id);
-      if (!old) continue;
-      if (!saved.projects.some(entry => entry.model === id)) {
-        const entry = {
-          id: createProjectId(), model: id, edited: Date.now(),
-          project: { ...old, frames: encodeTimeline(old.frames) },
-          filename: projectName(old.frames, old.frameNames) + '-' + profile.width + 'x' + profile.height + '.gif'
-        };
-        saved.active[id] = entry.id;
-        saved.projects.push(entry);
+    const saved = JSON.parse(localStorage.getItem(recentProjectsKey) || '{"projects":[]}');
+    if (!Array.isArray(saved.projects)) throw Error();
+    for (const [index, entry] of saved.projects.entries()) {
+      if (!entry || !lightModels.has(entry.model) || typeof entry.id !== 'string' || !entry.id ||
+          typeof entry.filename !== 'string' || !Number.isFinite(entry.edited)) {
+        failures.push('entry ' + (index + 1));
+        continue;
       }
-      migrated.push([id, profile.storage]);
+      await migrate('recent:' + entry.id, entry, () => decodeProject(entry), saved.active?.[entry.model] === entry.id);
     }
-    if (migrated.length && writeRecentProjects(saved)) {
-      for (const [id, key] of migrated) {
-        if (saved.projects.some(entry => entry.model === id)) localStorage.removeItem(key);
-      }
+  } catch {
+    failures.push('recent projects');
+  }
+  for (const [id, profile] of lightModels) {
+    if (!profile.storage) continue;
+    try {
+      const source = localStorage.getItem(profile.storage);
+      if (!source) continue;
+      const old = JSON.parse(source);
+      if (!validTimeline(old, profile)) throw Error();
+      const entry = { id: 'legacy-' + id, model: id, edited: Date.now(),
+        filename: projectName(old.frames, old.frameNames) + '-' + profile.width + 'x' + profile.height + '.gif' };
+      await migrate('legacy:' + id, entry, () => old, true);
+    } catch {
+      failures.push(id);
     }
-  } catch (_) {
-    // Retain the old copy if storage cannot be updated.
+  }
+  if (failures.length) storageWarning('Could not migrate ' + failures.join(', ') + '. Original browser data retained.');
+}
+
+async function activeProject(id) {
+  if (!storageAvailable) return sessionProjects.get(id);
+  const saved = await refreshCatalog();
+  const key = saved.active[id];
+  if (key && saved.projects.some(entry => entry.id === key && entry.model === id)) {
+    return projectStore.read(key);
   }
 }
 
@@ -274,7 +271,9 @@ const draftFields = [
   'scroll-message', 'scroll-color', 'scroll-speed', 'scroll-intensity', 'scroll-category', 'scroll-effect'
 ];
 
-function loadProject(project = restore()) {
+function loadProject(project = starterProject()) {
+  revision = durableRevision = project.revision;
+  unsaved = false;
   projectId = project.id;
   exportedFilename = project.exportedFilename;
   frames = project.frames;
@@ -284,10 +283,8 @@ function loadProject(project = restore()) {
   return project;
 }
 
-migrateLegacyProjects();
-const initialProject = loadProject();
 let netPreview = true;
-let creationMode = creationModes.includes(initialProject.mode) ? initialProject.mode : 'prompt';
+let creationMode = 'prompt';
 let tool = 'draw';
 let ink = colors[0][1];
 let grid = true;
@@ -309,14 +306,25 @@ function projectOption(entry) {
   return new Option(entry.filename + ' · ' + new Date(entry.edited).toLocaleString() + ' · ' + entry.model, entry.id);
 }
 
-function renderRecentProjects(saved = readRecentProjects()) {
+function displayUsage(saved) {
+  const bytes = saved.projects.reduce((sum, entry) => sum + entry.bytes, 0);
+  $('project-usage').textContent = storageAvailable ?
+    saved.projects.length + (saved.projects.length === 1 ? ' project' : ' projects') + ' · ~' +
+    (bytes < 1e6 ? Math.ceil(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(2) + ' MB') +
+    (bytes >= 50e6 ? ' · Consider downloading backups' : '') : 'Session only';
+}
+
+function renderRecentProjects(saved = catalog) {
+  displayUsage(saved);
   const actions = document.createElement('optgroup');
   actions.label = 'Project actions';
   actions.append(
     new Option('New project', 'new'),
     new Option('Download project JSON', 'download'),
+    new Option('Download legacy JSON (v1)', 'legacy'),
     new Option('Import project JSON', 'import')
   );
+  if (storageAvailable && navigator.storage?.persist) actions.append(new Option('Request persistent storage', 'persist'));
   if (saved.projects.length) actions.append(new Option('Delete a project…', 'delete'));
   recentProjects.replaceChildren(new Option('Recent projects', ''), actions);
   if (saved.projects.length) {
@@ -341,31 +349,95 @@ function currentProjectSnapshot() {
   };
 }
 
+// A reload can abort IDB requests before their success handlers run. Only
+// checkpoint a pending write on navigation, never a whole project collection.
+window.addEventListener('pagehide', () => {
+  if (!inFlight) return;
+  try {
+    const { entry, project, next } = inFlight;
+    sessionStorage.setItem(recoveryKey, JSON.stringify({
+      entry, next, previous: [durableRevision, ...pendingRevisions],
+      project: { ...project, frames: encodeTimeline(project.frames) }
+    }));
+  } catch {
+    // Restricted tabs may disallow sessionStorage as well as IndexedDB.
+  }
+});
+
+async function recoverPending() {
+  try {
+    const text = sessionStorage.getItem(recoveryKey);
+    if (!text) return;
+    const { entry, project, next, previous } = JSON.parse(text);
+    const saved = await projectStore.list();
+    const current = saved.projects.find(item => item.id === entry.id);
+    if (current?.revision !== next) {
+      const copy = decodeProject({ ...entry, project });
+      if (!copy || !previous.includes(current?.revision ?? null) ||
+          (!current && await projectStore.migrated('deleted:' + entry.id))) {
+        storageWarning('Another tab changed or deleted the project. The older edit was not applied.');
+      } else {
+        copy.revision = current?.revision;
+        await projectStore.write(entry, copy, undefined, true, next);
+      }
+    }
+    sessionStorage.removeItem(recoveryKey);
+  } catch {
+    storageWarning('Could not restore the pending edit. Check available browser storage.');
+  }
+}
+
 function save(message, filename) {
   projectId ||= createProjectId();
   if (filename) exportedFilename = filename;
   const snapshot = currentProjectSnapshot();
   const project = { ...snapshot.project, id: projectId };
   sessionProjects.set(modelId, project);
-  try {
-    const saved = readRecentProjects();
-    saved.active[modelId] = projectId;
-    saved.projects = saved.projects.filter(entry => entry.id !== projectId);
-    saved.projects.unshift({
-      id: projectId, model: modelId, filename: snapshot.filename, edited: Date.now(),
-      project: { ...project, frames: encodeTimeline(frames) }
+  const entry = { id: projectId, model: modelId, filename: snapshot.filename, edited: Date.now() };
+  const previous = revision;
+  const next = revision = createProjectId();
+  pendingRevisions.add(next);
+  inFlight = { entry, project, next };
+  unsaved = true;
+  announce(message || 'Saving…');
+  // Start the IDB transaction in this event turn, even on an immediate reload.
+  pendingSave = projectStore.write(entry, { ...project, revision: previous }, undefined, true, next)
+    .then(async () => {
+      pendingRevisions.delete(next);
+      durableRevision = next;
+      if (revision !== next) return;
+      inFlight = null;
+      unsaved = false;
+      projectStatus();
+      if (!message) announce('Edits are saved in this browser.');
+      await refreshCatalog().catch(() => storageWarning('Reload to refresh saved projects.'));
+    }).catch(error => {
+      pendingRevisions.delete(next);
+      if (revision !== next) return;
+      inFlight = null;
+      revision = durableRevision;
+      unsaved = true;
+      const reason = error.message.includes('another tab') ? error.message : 'Browser storage is unavailable or full.';
+      projectStatus(reason + ' Unsaved edits. Download project JSON to keep a copy.');
+      announce('Unsaved edits.');
     });
-    if (!writeRecentProjects(saved)) {
-      projectStatus('This project is too large to save in this browser.');
-      if (message) announce(message);
-      return;
-    }
-    renderRecentProjects(saved);
-    projectStatus();
-    announce(message || 'Edits are saved in this browser.');
-  } catch (_) {
-    projectStatus('Browser storage is unavailable. Changes are kept until you close this page.');
-    if (message) announce(message);
+}
+
+async function switchProject(work) {
+  if (switching) return;
+  switching = true;
+  document.body.inert = true;
+  try {
+    await pendingSave;
+    if (unsaved && !confirm('Unsaved edits may be lost. Continue without saving?')) return;
+    await work();
+  } catch {
+    projectStatus('The project could not be opened. Your saved projects are unchanged.');
+  } finally {
+    if (modelPicker.value !== modelId) rememberPreferredModel();
+    modelPicker.value = modelId;
+    document.body.inert = false;
+    switching = false;
   }
 }
 
@@ -1528,20 +1600,25 @@ function applyProject(project, mode, resumeTutorial = false) {
   if (mode === 'prompt' && project.starter && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
 }
 
-function rememberPreferredModel() {
+function rememberPreferredModel(id = modelId) {
   try {
-    localStorage.setItem(preferenceKey, modelId);
+    sessionStorage.setItem(preferenceKey, id);
+    localStorage.setItem(preferenceKey, id);
   } catch (_) {
-    projectStatus('Browser storage is unavailable. Changes are kept until you close this page.');
+    projectStatus('Could not remember the selected model.');
   }
 }
 
 $('net-model').addEventListener('change', event => {
   const next = event.target.value;
   if (!lightModels.has(next) || next === modelId) return;
-  showProject(next, undefined, creationMode);
-  rememberPreferredModel();
-  announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
+  rememberPreferredModel(next);
+  switchProject(async () => {
+    const project = await activeProject(next);
+    showProject(next, project, creationMode);
+    rememberPreferredModel();
+    announce('Switched to ' + modelId + ' (' + gridLabel() + ').');
+  });
 });
 
 const deleteProjectDialog = $('delete-project-dialog');
@@ -1571,11 +1648,11 @@ deleteProjectChoice.addEventListener('change', () => {
   confirmDeleteProject.disabled = !deleteProjectChoice.value;
   setDeleteProjectError();
 });
-$('delete-project-form').addEventListener('submit', event => {
+$('delete-project-form').addEventListener('submit', async event => {
   event.preventDefault();
   const id = deleteProjectChoice.value;
   if (!id) return;
-  const saved = readRecentProjects();
+  const saved = catalog;
   const entry = saved.projects.find(project => project.id === id);
   if (!entry) {
     setDeleteProjectError('This project is no longer available in browser storage.');
@@ -1583,43 +1660,43 @@ $('delete-project-form').addEventListener('submit', event => {
     return;
   }
 
-  saved.projects = saved.projects.filter(project => project.id !== id);
-  if (saved.active[entry.model] === id) delete saved.active[entry.model];
+  confirmDeleteProject.disabled = true;
   try {
-    // Deletion should only remove the chosen project, even if the storage budget changes.
-    localStorage.setItem(recentProjectsKey, JSON.stringify(saved));
-  } catch (_) {
-    setDeleteProjectError('The project could not be deleted. Browser storage is unavailable.');
+    await pendingSave;
+    await projectStore.remove(entry);
+  } catch {
+    confirmDeleteProject.disabled = false;
+    setDeleteProjectError('Could not delete this project. Check storage or reopen the list.');
     return;
   }
 
   if (sessionProjects.get(entry.model)?.id === id) sessionProjects.delete(entry.model);
   if (projectId === id) showBlankProject();
-  renderRecentProjects(saved);
+  await refreshCatalog();
   deleteProjectDialog.close();
   projectStatus('Deleted ' + entry.filename + '.');
 });
 
 const projectFile = $('project-file');
 const projectFileFormat = 'netlight-studio-project';
-const projectFileVersion = 1;
+const projectFileVersion = 2;
 const projectFileSizeLimit = 4_000_000;
 
-function downloadProject() {
+async function downloadProject(legacy) {
   const { filename, project } = currentProjectSnapshot();
-  const file = {
-    format: projectFileFormat,
-    version: projectFileVersion,
-    model: modelId,
-    filename,
-    project: { ...project, frames: encodeTimeline(project.frames) }
-  };
+  const file = { format: projectFileFormat, version: legacy ? 1 : projectFileVersion, model: modelId, filename, project };
+  project.frameNames = project.frameNames.slice();
+  if (legacy) project.frames = encodeTimeline(project.frames);
+  else {
+    const raw = projectCodec.pack(project.frames, model);
+    project.frames = projectCodec.portable(await projectCodec.compress(raw).catch(() => raw));
+  }
   const name = filename.replace(/\.gif$/i, '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-');
   downloadFile(new Blob([JSON.stringify(file)], { type: 'application/json' }), name + '.netlight.json');
   projectStatus('Downloaded project JSON.');
 }
 
-function parseProjectFile(contents) {
+async function parseProjectFile(contents) {
   let file;
   try {
     file = JSON.parse(contents);
@@ -1627,10 +1704,13 @@ function parseProjectFile(contents) {
     throw new Error('This file does not contain valid JSON.');
   }
   if (file?.format !== projectFileFormat) throw new Error('Choose a Netlight Studio project JSON file.');
-  if (file.version !== projectFileVersion) throw new Error('This project file version is not supported.');
+  if (![1, projectFileVersion].includes(file.version)) throw new Error('This project file version is not supported.');
   if (!lightModels.has(file.model)) throw new Error('This project uses an unsupported light model.');
 
   const data = file.project;
+  if (file.version === 2 && data) {
+    data.frames = await projectCodec.fromFile(data.frames, lightModels.get(file.model));
+  }
   if (!data || typeof file.filename !== 'string' || !file.filename.trim() ||
       !Array.isArray(data.frames) || !Array.isArray(data.frameNames) ||
       data.frameNames.length !== data.frames.length || data.frameNames.some(name => typeof name !== 'string') ||
@@ -1652,7 +1732,7 @@ function parseProjectFile(contents) {
       response: data.response, presetTitle: data.presetTitle, exportedFilename: data.exportedFilename ?? file.filename
     }
   };
-  const project = decodeProject(entry);
+  const project = file.version === 1 ? decodeProject(entry) : { ...entry.project, id: entry.id };
   if (!project) throw new Error('The project frames do not fit the selected light model.');
   return { entry, project };
 }
@@ -1688,34 +1768,32 @@ importProjectForm.addEventListener('submit', async event => {
   if (!importProjectDialog.open || projectFile.files[0] !== file) return;
   let imported;
   try {
-    imported = parseProjectFile(contents);
+    imported = await parseProjectFile(contents);
   } catch (error) {
     importProjectError(error.message);
     return;
   }
-  if (saveImportedProject(imported, importProjectError)) importProjectDialog.close();
+  if (!importProjectDialog.open || projectFile.files[0] !== file) return;
+  if (await saveImportedProject(imported, importProjectError)) importProjectDialog.close();
 });
 
-function saveImportedProject({ entry, project }, reportError) {
-  const saved = readRecentProjects();
-  saved.projects.unshift(entry);
-  saved.active[entry.model] = entry.id;
-  try {
-    if (!writeRecentProjects(saved, { evictOldest: false })) {
-      reportError('There is not enough space to import this project. Delete a saved project and try again.');
+async function saveImportedProject({ entry, project }, reportError) {
+  let success = false;
+  await switchProject(async () => {
+    try {
+      const meta = await projectStore.write(entry, project);
+      project.revision = meta.revision;
+    } catch {
+      reportError('The browser could not save this project. Check available browser storage and try again.');
       return;
     }
-  } catch (_) {
-    reportError('The browser could not save this project. Check available browser storage and try again.');
-    return;
-  }
-
-  showProject(entry.model, project, project.mode);
-  sessionProjects.set(entry.model, project);
-  rememberPreferredModel();
-  renderRecentProjects(saved);
-  projectStatus('Imported ' + entry.filename + '.');
-  return true;
+    showProject(entry.model, project, project.mode);
+    rememberPreferredModel();
+    await refreshCatalog();
+    projectStatus('Imported ' + entry.filename + '.');
+    success = true;
+  });
+  return success;
 }
 
 recentProjects.addEventListener('change', () => {
@@ -1723,12 +1801,19 @@ recentProjects.addEventListener('change', () => {
   recentProjects.value = '';
   if (!id) return;
   if (id === 'new') {
-    showBlankProject();
-    save('Started a new project.');
+    switchProject(() => {
+      showBlankProject();
+      save('Started a new project.');
+    });
     return;
   }
-  if (id === 'download') {
-    downloadProject();
+  if (id === 'download' || id === 'legacy') {
+    downloadProject(id === 'legacy').catch(() => projectStatus('Download failed. Please retry.'));
+    return;
+  }
+  if (id === 'persist') {
+    navigator.storage.persist().then(ok => projectStatus(ok ? 'Persistent storage granted.' :
+      'Persistence was not granted. Download a backup.')).catch(() => projectStatus('Persistence unavailable.'));
     return;
   }
   if (id === 'import') {
@@ -1738,35 +1823,20 @@ recentProjects.addEventListener('change', () => {
     projectFile.focus();
     return;
   }
-  const saved = readRecentProjects();
   if (id === 'delete') {
-    openDeleteProjectDialog(saved);
+    openDeleteProjectDialog(catalog);
     return;
   }
-  const entry = saved.projects.find(item => item.id === id);
-  const project = entry && decodeProject(entry);
-  if (!project) {
-    renderRecentProjects(saved);
-    projectStatus('This project is no longer available in browser storage.');
-    return;
-  }
-
-  const mode = creationModes.includes(project.mode) ? project.mode : 'prompt';
-  showProject(entry.model, project, mode);
-  sessionProjects.set(modelId, project);
-  saved.active[modelId] = id;
-  try {
-    writeRecentProjects(saved);
+  switchProject(async () => {
+    const entry = catalog.projects.find(item => item.id === id);
+    const project = await projectStore.read(id);
+    await projectStore.select({ ...entry, revision: project.revision });
+    const mode = creationModes.includes(project.mode) ? project.mode : 'prompt';
+    showProject(entry.model, project, mode);
+    rememberPreferredModel();
     projectStatus();
-  } catch (_) {
-    projectStatus('The project opened, but the browser could not remember your selection.');
-  }
-  rememberPreferredModel();
-  announce('Opened ' + entry.filename + '.');
-});
-
-window.addEventListener('storage', event => {
-  if (event.key === recentProjectsKey || event.key === null) renderRecentProjects();
+    announce('Opened ' + entry.filename + '.');
+  });
 });
 
 for (const id of draftFields) {
@@ -1774,5 +1844,33 @@ for (const id of draftFields) {
 }
 usePromptIdea.addEventListener('click', () => save());
 const defaultDraft = new Map(draftFields.map(id => [id, $(id).value]));
-applyProject(initialProject, creationMode, true);
-renderRecentProjects();
+const projectsReady = (async () => {
+  document.body.hidden = true;
+  let initial;
+  try {
+    await projectStore.open(
+      () => refreshCatalog().catch(() => storageWarning('Reload to refresh saved projects.')),
+      (id, rev, bytes) => {
+        const item = catalog.projects.find(entry => entry.id === id && entry.revision === rev);
+        if (item) {
+          item.bytes = bytes;
+          displayUsage(catalog);
+        }
+      }
+    );
+    storageAvailable = true;
+    await migrateLegacyProjects();
+    await recoverPending();
+    initial = await activeProject(modelId);
+  } catch {
+    storageWarning(storageAvailable ? 'Could not open the last project. Check Recent projects.' :
+      'Browser storage is unavailable. Download project JSON before leaving.');
+  } finally {
+    document.body.hidden = false;
+  }
+  const project = loadProject(initial);
+  creationMode = creationModes.includes(project.mode) ? project.mode : 'prompt';
+  applyProject(project, creationMode, true);
+  renderRecentProjects();
+  announce(storageAvailable ? 'Ready.' : 'Session only. Download a backup.');
+})();
