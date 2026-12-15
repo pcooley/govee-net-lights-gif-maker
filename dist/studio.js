@@ -738,6 +738,7 @@ $('next-prompt-idea').addEventListener('click', () => {
 });
 usePromptIdea.addEventListener('click', () => {
   artPrompt.value = promptIdea.prompt;
+  storyEditor.update();
   syncPromptIdeaAction();
   artPrompt.focus();
 });

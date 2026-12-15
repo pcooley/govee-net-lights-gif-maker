@@ -266,3 +266,89 @@ test('camera instructions ignore dormant choices and reverse within budget', asy
     expect(prompt.includes('holding the apex')).toBe(n === 61);
   }
 });
+
+for (const [model, width] of [['H6811',40],['H6810',20]]) {
+  for (const rate of [4,6]) test(model + ' round trips 120 frames at ' + rate + ' FPS', async ({ page }) => {
+    const el = id => page.locator('#' + id);
+    if (model !== 'H6811') {
+      await el('net-model').selectOption(model);
+      await el('prompt-mode').click();
+      await el('art-prompt').fill('Snow');
+      await page.locator('#advanced > summary').click();
+      await page.locator('#technical > summary').click();
+    }
+    await el('chat-frames').fill('120');
+    await page.locator('[data-story="rate"]').selectOption(String(rate));
+    await el('copy-animation').click();
+    const data = { palette: { A: '#FFFFFF' }, background: [],
+      frames: Array.from({length:120}, (_, i) => [[i % width, Math.floor(i / width), 'A']]) };
+    await checkResponse(page, JSON.stringify(data));
+    await el('replace-art').click();
+    await expect(el('speed')).toHaveValue(String(rate));
+    await el('play').click();
+    await expect(el('play')).toHaveAttribute('aria-pressed', 'true');
+    await el('play').click();
+    const pending = page.waitForEvent('download');
+    await el('recent-projects').selectOption('download');
+    const buffer = await readFile(await (await pending).path());
+    await page.reload();
+    await expect(el('frame-count')).toHaveText('120 frames');
+    await el('recent-projects').selectOption('import');
+    await el('project-file').setInputFiles({ name:'story.json', mimeType:'application/json', buffer });
+    await page.locator('#import-project-form [type="submit"]').click();
+    await expect(el('import-project-dialog')).toBeHidden();
+    await expect(el('chat-frames')).toHaveValue('120');
+    const download = page.waitForEvent('download');
+    await el('export').click();
+    const gif = parseGIF(Uint8Array.from(await readFile(await (await download).path())).buffer);
+    expect([gif.lsd.width,gif.lsd.height]).toEqual([width,12]);
+    const decoded = decompressFrames(gif,true);
+    expect(decoded).toHaveLength(120);
+    expect(decoded.reduce((sum,frame) => sum + frame.delay,0)).toBe(120000 / rate);
+    expect(decoded.map(frame => frame.patch.findIndex((value,i) => i % 4 === 0 && value > 0) / 4))
+      .toEqual(Array.from({length:120}, (_, i) => i));
+  });
+}
+
+test('technical overrides show corrections and constrain only the request', async ({ page }) => {
+  const field = key => page.locator('[data-story="' + key + '"]');
+  await field('seconds').selectOption('20');
+  await field('rate').selectOption('8');
+  await expect(page.locator('#story-status')).toContainText('160 frames');
+  await page.locator('#shorter').click();
+  await field('cap').fill('3');
+  await page.locator('#copy-animation').click();
+  const prompt = await page.locator('#built-prompt').inputValue();
+  expect(prompt).toContain('"maxProperties": 3');
+  expect(prompt).toContain('120 frames');
+  await expect(page.locator('#story-prompt')).toHaveValue(prompt);
+});
+
+test('beginner path and keyboard disclosure work at 320px and desktop', async ({ page }) => {
+  await page.locator('#story-reset').click();
+  for (const width of [320,1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.reload();
+    await expect(page.locator('#chat-frames')).toBeHidden();
+    const advanced = page.locator('#advanced > summary');
+    await advanced.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#chat-frames')).toBeHidden();
+    await expect(page.locator('#camera > summary')).toBeVisible();
+    await page.locator('#technical > summary').click();
+    await page.locator('[data-story="colors"]').fill('bad');
+    await advanced.click();
+    await page.locator('#copy-animation').click();
+    await expect(page.locator('[data-story="colors"]')).toBeFocused();
+    await page.locator('#story-reset').click();
+    await page.locator('#copy-animation').click();
+    await expect(page.locator('#built-prompt')).toHaveValue(/exactly 30 frames/);
+    const rect = await page.locator('#story').boundingBox();
+    expect(rect.x + rect.width).toBeLessThanOrEqual(width + 1);
+  }
+  await page.locator('#net-model').selectOption('H70B8');
+  await page.locator('#prompt-mode').click();
+  await page.locator('#art-prompt').fill('Twinkling lights');
+  await page.locator('#copy-animation').click();
+  await expect(page.locator('#built-prompt')).toHaveValue(/32 × 48/);
+});
