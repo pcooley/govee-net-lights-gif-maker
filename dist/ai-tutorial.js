@@ -12,7 +12,7 @@ const aiTutorial = (() => {
     copy: {
       target: 'copy-animation',
       title: 'Copy the AI prompt',
-      tip: 'Select Copy AI prompt. Netlight Studio adds the instructions your AI needs to make an animation.'
+      tip: 'Choose a story format and duration or keep the suggestions. Select Copy AI prompt. Netlight Studio adds the instructions your AI needs to make an animation.'
     },
     chat: {
       target: 'tutorial-chat-links',
