@@ -21,6 +21,8 @@ test.beforeEach(async ({ page }) => {
   });
   await page.reload();
   await page.getByLabel('What should appear and how should it move?').fill('A blue pixel moves across the grid');
+  await page.locator('#advanced > summary').click();
+  await page.locator('#technical > summary').click();
   await page.getByRole('spinbutton', { name: 'Animation frames' }).fill('60');
   await page.getByRole('button', { name: 'Copy AI prompt' }).click();
 });
