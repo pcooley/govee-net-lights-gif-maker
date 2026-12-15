@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
+<script defer src="story-plan.js"></script>
 <script defer src="prompt-art.js"></script>
 <script defer src="prompt-ideas.js"></script>
 <script defer src="presets.js"></script>
@@ -201,8 +202,8 @@
           <li class="prompt-step">
             <h3>Build the AI prompt</h3>
             <label for="chat-frames">Animation frames</label>
-            <input id="chat-frames" type="number" min="2" max="60" step="1" value="20" required aria-describedby="chat-frame-range">
-            <p id="chat-frame-range" class="metadata">Choose 2–60 frames.</p>
+            <input id="chat-frames" type="number" min="2" max="120" step="1" value="20" required aria-describedby="chat-frame-range">
+            <p id="chat-frame-range" class="metadata">Choose 2–120 frames.</p>
             <button type="button" class="button wide" id="create-chatgpt">Create with ChatGPT</button>
             <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
             <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
