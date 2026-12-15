@@ -17,7 +17,7 @@ const aiTutorial = (() => {
     chat: {
       target: 'tutorial-chat-links',
       title: 'Send the prompt to your AI chat',
-      tip: 'Open one of the chat tools below in a new tab. Paste the prompt into the chat and send it. When the reply is ready, copy the entire response and come back here. If the prompt did not copy automatically, copy the selected text first.',
+      tip: 'Open one of the chat tools below in a new tab. Paste the prompt into the chat and send it. Open the animation link if provided, or copy the JSON and come back here. If the prompt did not copy automatically, copy the selected text first.',
       next: 'paste', nextLabel: 'I copied the response'
     },
     paste: {
