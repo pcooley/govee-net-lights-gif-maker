@@ -54,3 +54,11 @@ test('generates a link recipe only for ChatGPT', async ({ page }) => {
   expect(instructions).not.toContain('Put no text before');
   expect(await page.evaluate(() => chatArtPrompt('snow', 20, 4))).not.toContain('#animation=');
 });
+
+test('accepts a compact 120-frame story and rejects overflow', async ({ page }) => {
+  await page.goto(editor + fragment(sample('H6811', 120)));
+  await expect(page.locator('#link-dialog')).toContainText('120 frames');
+  await page.keyboard.press('Escape');
+  await page.goto(editor + fragment(sample('H6811', 121)));
+  await expect(page.locator('#link-dialog')).toContainText('Could not open');
+});
