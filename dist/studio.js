@@ -262,6 +262,7 @@ async function activeProject(id) {
   }
 }
 
+let sampleVisible = false;
 let frames;
 let frameNames;
 let selected;
@@ -274,6 +275,7 @@ const draftFields = [
 function loadProject(project = starterProject()) {
   revision = durableRevision = project.revision;
   unsaved = false;
+  sampleVisible = project.starter === true || project.sample === true;
   projectId = project.id;
   exportedFilename = project.exportedFilename;
   frames = project.frames;
@@ -343,7 +345,7 @@ function currentProjectSnapshot() {
   return {
     filename: displayName,
     project: {
-      frames, frameNames, selected, fps, draft, story: storyEditor.read(),
+      frames, frameNames, selected, fps, draft, sample: sampleVisible, story: storyEditor.read(),
       mode: creationMode, response: artData.value, presetTitle: selectedPreset?.title, exportedFilename
     }
   };
@@ -442,7 +444,9 @@ async function switchProject(work) {
 }
 
 function remember() {
-  history.push({ frames: frames.map(frame => frame.slice()), frameNames: frameNames.slice(), selected, fps });
+  history.push({ frames: frames.map(frame => frame.slice()), frameNames: frameNames.slice(), selected, fps, sampleVisible });
+  sampleVisible = false;
+  $('sample-label').hidden = true;
   if (history.length > 30) history.shift();
 }
 
@@ -754,6 +758,8 @@ function undo() {
   frameNames = last.frameNames;
   selected = last.selected;
   fps = last.fps;
+  sampleVisible = last.sampleVisible;
+  $('sample-label').hidden = !sampleVisible;
   refresh(true);
   save('Undid the last edit.');
 }
@@ -891,7 +897,33 @@ function syncEditorCanvasLabel() {
       : WIDTH + ' by ' + HEIGHT + ' animation preview. ' + view + '.');
 }
 
+const hintKey = 'netlight-studio-hide-mode-tips';
+function showModeHints(visible) {
+  $('mode-hints').textContent = visible ? 'Hide tips' : 'Show tips';
+  $('mode-hints').setAttribute('aria-expanded', String(visible));
+  $('creation-choices').classList.toggle('compact-modes', !visible);
+}
+try { showModeHints(localStorage.getItem(hintKey) !== 'yes'); } catch { showModeHints(true); }
+$('mode-hints').addEventListener('click', () => {
+  const visible = $('mode-hints').getAttribute('aria-expanded') !== 'true';
+  showModeHints(visible);
+  try { localStorage.setItem(hintKey, visible ? 'no' : 'yes'); } catch { /* This visit only. */ }
+});
+
+function jumpTo(target) {
+  target.focus({ preventScroll: true });
+  const top = target.getBoundingClientRect().top - document.querySelector('.header').getBoundingClientRect().bottom - 12;
+  window.scrollBy(0, top);
+}
+$('jump-preview').onclick = () => jumpTo($($('jump-preview').getAttribute('aria-controls')));
+for (const button of document.querySelectorAll('[data-back-to-modes]')) {
+  button.onclick = () => jumpTo($(creationMode + '-mode'));
+}
+
 function setCreationMode(mode) {
+  $('sample-label').hidden = !sampleVisible;
+  $('jump-preview').setAttribute('aria-controls', mode === 'preset' ? 'preset-title' :
+    mode === 'scroll' ? 'greeting-preview' : 'canvas-title');
   creationMode = mode;
   const drawing = mode === 'draw';
   const browsing = mode === 'preset';
@@ -1540,7 +1572,6 @@ document.querySelectorAll('[data-street-view]').forEach(button => {
 function applyModelLayout(project) {
   $('net-model').value = modelId;
   $('editor-size').textContent = gridLabel() + ' pixels';
-  $('intro-model').textContent = 'Create ' + gridLabel() + ' animated GIFs for your Govee ' + modelId + ' ' + model.name + '.';
   $('model-compatibility').hidden = !model.curtain;
   $('import-device').textContent = model.name;
   document.querySelectorAll('[data-street-view]').forEach(button => {
@@ -1731,7 +1762,7 @@ async function parseProjectFile(contents) {
     id: createProjectId(), model: file.model, filename: file.filename, edited: Date.now(),
     project: {
       frames: data.frames, frameNames: data.frameNames, selected: data.selected, fps: data.fps,
-      mode: data.mode, story: data.story, draft: Object.fromEntries(draftFields.map(key => [key, data.draft[key]])),
+      mode: data.mode, sample: data.sample === true, story: data.story, draft: Object.fromEntries(draftFields.map(key => [key, data.draft[key]])),
       response: data.response, presetTitle: data.presetTitle, exportedFilename: data.exportedFilename ?? file.filename
     }
   };

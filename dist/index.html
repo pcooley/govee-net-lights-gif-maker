@@ -88,14 +88,16 @@
 </dialog>
 <main>
   <section class="intro" aria-labelledby="title">
-    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="intro-model">Create 40 × 12 animated GIFs for your Govee H6811 Net Lights.</p><p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p></div>
+    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p></div>
+    <button type="button" id="mode-hints" aria-expanded="true" aria-controls="creation-choices">Hide tips</button>
   </section>
-  <div class="creation-modes actions" role="group" aria-label="How to create">
-    <button class="button" id="prompt-mode" type="button" aria-pressed="true" aria-controls="prompt-workflow">Create with AI</button>
-    <button class="button" id="preset-mode" type="button" aria-pressed="false" aria-controls="preset-library">Browse presets</button>
-    <button class="button" id="scroll-mode" type="button" aria-pressed="false" aria-controls="scroll-text">Scrolling text</button>
-    <button class="button" id="draw-mode" type="button" aria-pressed="false" aria-controls="editor-workspace">Draw by hand</button>
+  <div id="creation-choices" class="creation-modes actions" role="group" aria-label="How to create">
+    <button class="button" id="prompt-mode" aria-label="Create with AI" aria-describedby="prompt-hint" type="button" aria-pressed="true" aria-controls="prompt-workflow"><span>Create with AI</span><small id="prompt-hint">Describe a custom story</small></button>
+    <button class="button" id="preset-mode" aria-label="Browse presets" aria-describedby="preset-hint" type="button" aria-pressed="false" aria-controls="preset-library"><span>Browse presets</span><small id="preset-hint">Pick a ready-made animation</small></button>
+    <button class="button" id="scroll-mode" aria-label="Scrolling text" aria-describedby="scroll-hint" type="button" aria-pressed="false" aria-controls="scroll-text"><span>Scrolling text</span><small id="scroll-hint">Send a short greeting</small></button>
+    <button class="button" id="draw-mode" aria-label="Draw by hand" aria-describedby="draw-hint" type="button" aria-pressed="false" aria-controls="editor-workspace"><span>Draw by hand</span><small id="draw-hint">Edit pixels and frames</small></button>
   </div>
+  <button class="preview-jump" type="button" id="jump-preview">Jump to preview ↓</button>
   <section class="card scroll-text" id="scroll-text" aria-labelledby="scroll-title" hidden>
     <div class="scroll-controls">
       <h2 id="scroll-title">Scrolling text</h2>
@@ -115,9 +117,10 @@
       </div>
       <p class="prompt-feedback" id="scroll-feedback" role="status"></p>
     </div>
-    <div class="scroll-preview">
+    <div class="scroll-preview" tabindex="-1" id="greeting-preview">
       <h3>Net Preview</h3>
       <canvas id="scroll-canvas" width="800" height="240" role="img" aria-label="40 by 12 LED preview of the scrolling message"></canvas>
+        <button class="preview-jump" type="button" data-back-to-modes>↑ Back to choices</button>
       <div class="actions">
         <button class="button compact" id="scroll-play" type="button" aria-pressed="false">Play preview</button>
         <button class="button compact" id="scroll-restart" type="button">Restart</button>
@@ -136,9 +139,10 @@
     <div class="preset-library-body">
       <div class="preset-gallery" id="preset-gallery" role="group" aria-label="Animations in this category"></div>
       <div class="preset-detail">
-        <h3 id="preset-title"></h3>
+        <h3 id="preset-title" tabindex="-1"></h3>
         <p id="preset-description"></p>
         <canvas id="preset-preview" width="400" height="120" role="img" aria-labelledby="preset-title" aria-describedby="preset-description"></canvas>
+        <button class="preview-jump" type="button" data-back-to-modes>↑ Back to choices</button>
         <div class="actions preset-actions">
           <button class="button compact" id="preset-play" type="button" aria-pressed="false">Play preview</button>
           <button class="button compact" data-street-view="preset-preview" aria-controls="preset-preview" type="button">Show on House</button>
@@ -154,11 +158,12 @@
   <div class="workspace" id="editor-workspace" data-mode="prompt">
     <section class="card editor" aria-labelledby="canvas-title">
       <div class="card-heading">
-        <div><h2 id="canvas-title">Canvas</h2><span class="metadata" id="editor-size">40 × 12 pixels</span></div>
+        <div><h2 id="canvas-title" tabindex="-1">Canvas</h2><strong id="sample-label" hidden>Sample animation</strong><span class="metadata" id="editor-size">40 × 12 pixels</span></div>
         <div class="actions" data-drawing hidden><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="clear" class="button compact" type="button">Clear</button></div>
       </div>
       <div class="stage">
         <canvas id="canvas" width="800" height="240" tabindex="-1" aria-label="40 by 12 animation preview. Net View."></canvas>
+        <button class="preview-jump" type="button" data-back-to-modes>↑ Back to choices</button>
       </div>
       <div class="canvas-tools" data-drawing hidden>
         <div class="tools" aria-label="Drawing tools">
