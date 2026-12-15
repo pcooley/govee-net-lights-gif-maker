@@ -824,6 +824,17 @@ function changeCreationMode(mode) {
   save();
 }
 
+const homeLink = document.querySelector('.brand');
+if (location.protocol === 'file:') homeLink.href = './index.html';
+homeLink.addEventListener('click', event => {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  changeCreationMode('prompt');
+  if (location.href === homeLink.href) {
+    event.preventDefault();
+    window.scrollTo(0, 0);
+  }
+});
+
 $('prompt-mode').addEventListener('click', () => changeCreationMode('prompt'));
 $('draw-mode').addEventListener('click', () => changeCreationMode('draw'));
 $('preset-mode').addEventListener('click', () => changeCreationMode('preset'));

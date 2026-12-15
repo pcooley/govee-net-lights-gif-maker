@@ -65,6 +65,25 @@ test('keeps the support link in the title bar on desktop and mobile', async ({ p
   const fontSize = locator => locator.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
   expect(await fontSize(support)).toBeLessThan(await fontSize(brand));
   await page.keyboard.press('Tab');
+  await expect(brand).toBeFocused();
+  await expect(brand).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Tab');
   await expect(support).toBeFocused();
   await expect(support).toHaveCSS('outline-style', 'solid');
+});
+
+test('the logo and name return to Create with AI and keep the timeline', async ({ page }) => {
+  await page.goto(editorUrl);
+  const home = page.getByRole('link', { name: 'Netlight Studio home' });
+  await expect(home.locator('.logo')).toHaveCount(1);
+  await page.locator('#draw-mode').click();
+  await page.locator('#add').click();
+  const count = await page.locator('#frame-count').innerText();
+  await home.locator('.logo').click();
+  await expect(page.locator('#prompt-mode')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#preset-mode').click();
+  await home.locator('.brand-light').click();
+  await expect(page.locator('#prompt-mode')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#frame-count')).toHaveText(count);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
