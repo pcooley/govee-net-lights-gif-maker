@@ -56,8 +56,8 @@ jobs:
           commit="$(git rev-parse HEAD)"
           printf '{"tag":"%s","commit":"%s"}\n' "$GITHUB_REF_NAME" "$commit" > dist/release.json
 
-      - name: Install pinned Wrangler
-        run: npm install --prefix "$RUNNER_TEMP/wrangler" --no-save wrangler@4.173.1
+      - name: Install the pinned release tools
+        run: npm ci --no-audit --no-fund
 
       - name: Deploy tagged commit with Wrangler
         env:
@@ -68,7 +68,7 @@ jobs:
           set -eu
           : "${CLOUDFLARE_ACCOUNT_ID:?Set CLOUDFLARE_ACCOUNT_ID in the production environment}"
           : "${CLOUDFLARE_API_TOKEN:?Set CLOUDFLARE_API_TOKEN in the production environment}"
-          "$RUNNER_TEMP/wrangler/node_modules/.bin/wrangler" deploy --message "Release $GITHUB_REF_NAME"
+          ./node_modules/.bin/wrangler deploy --message "Release $GITHUB_REF_NAME"
 
       - name: Verify the tagged release is live
         shell: bash

@@ -9,6 +9,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
-    "gifuct-js": "2.1.2"
+    "gifuct-js": "2.1.2",
+    "wrangler": "4.173.1"
   }
 }
