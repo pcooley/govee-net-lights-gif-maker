@@ -30,6 +30,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Record the Node.js version that deploys this release
+        run: node -v
+
       - name: Verify version tag and record release identity
         shell: bash
         run: |
