@@ -15,7 +15,7 @@ To run the editor locally, download or clone this repository and open `dist/inde
 
 ## Validate changes
 
-Use Node.js 26 or later and Python 3. `.nvmrc` pins the LTS line that CI validates and releases with, so `nvm use` selects it; `package.json` records the same supported range. Node 24 and earlier still run the editor and the scripts, but they are outside the tested range and `npm run validate` stops early below 26. Install the test tools once with `npm ci` and `npx playwright install chromium --only-shell`. On Linux, add `--with-deps` to install Chromium's system dependencies if needed.
+Use Node.js 26 or later and Python 3.12 or later. `.nvmrc` and `.python-version` pin the versions CI validates and releases with, so `nvm use` and `pyenv local` select them; `package.json` records the Node range. Node 24 and earlier still run the editor and the scripts, but they are outside the tested range and `npm run validate` stops early below 26. Python 3.11 reaches end of life in October 2027 and 3.10 is already past it, so 3.12 is the floor. Install the test tools once with `npm ci` and `npx playwright install chromium --only-shell`. On Linux, add `--with-deps` to install Chromium's system dependencies if needed.
 
 Run `npm run validate` from the repository root. GitHub runs the same command for pull requests and tagged releases. The import and GIF export tests use a deterministic fixture and run without a live AI service or physical lights.
 
