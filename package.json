@@ -2,7 +2,7 @@
   "name": "govee-net-lights-gif-maker",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "validate": "sh scripts/validate.sh"
