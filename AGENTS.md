@@ -15,6 +15,15 @@ Run `npm run validate` from the repository root. The [README](README.md#validate
 
 Check any changed behavior outside this coverage in the browser or Cloudflare preview.
 
+## Dependency updates
+
+Dependabot checks npm and GitHub Actions weekly. Patch and minor updates arrive as one grouped pull request per ecosystem; major updates arrive individually so they get their own review. The configuration and its reasoning live in [.github/dependabot.yml](.github/dependabot.yml).
+
+- Merge routine patch and minor pull requests once **Validate release site** and **Workers Builds** pass and the preview builds. Read the lockfile diff, not only the manifest line.
+- Review a major update on its own: read the release notes, confirm the checks and the preview still pass, and record what changed in the pull request.
+- A merged dependency change does not reach production by itself. `dist/` is served statically, so a bump only reaches production if it touches the deploy toolchain — `wrangler` — and only through the next version tag. Routine bumps do not need a release of their own; ship them with the next release that carries a user-facing change.
+- `wrangler` and the test dependencies are all in `package.json`, so Dependabot tracks every pinned version in one place.
+
 ## Production releases
 
 - Cloudflare Builds creates PR previews. GitHub Actions deploys production when the maintainer publishes a new immutable `vMAJOR.MINOR.PATCH` tag on a tested commit reachable from `main`.
