@@ -1,4 +1,17 @@
+# Content Signals for netlightstudio.com. These lines record the site owner's
+# preferences for using this site's public content. They are preferences only:
+# they block no crawler, and technical blocking belongs to AI Crawl Control.
+# See docs/content-signals.md and https://contentsignals.org/ for definitions.
+#
+#   search=yes   - build a search index and return links and short excerpts.
+#   ai-input=yes - supply this public content to a model to answer a request,
+#                  such as a retrieval-augmented answer. This reaches further
+#                  than any single request, so it is granted separately.
+#   ai-train     - training or fine-tuning models. Deliberately unspecified for
+#                  now: an omitted signal neither grants nor withholds it.
+
 User-agent: *
+Content-Signal: search=yes, ai-input=yes
 Disallow: /api/
 Allow: /
 
