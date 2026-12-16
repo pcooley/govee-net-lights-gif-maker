@@ -1,7 +1,7 @@
 """Check the published directory by default, or a deployed site given its URL."""
 import sys
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 from xml.etree import ElementTree
 
@@ -14,7 +14,8 @@ def read(name, *types):
     if not site:
         return (Path('dist') / name).read_text(encoding='utf-8')
     url = site + name
-    with urlopen(url, timeout=10) as response:
+    request = Request(url, headers={'User-Agent': 'NetlightStudio-ReleaseCheck/1.0'})
+    with urlopen(request, timeout=10) as response:
         mime = response.headers.get_content_type()
         if response.status != 200 or response.url != url or mime not in types:
             raise SystemExit(f'{url}: unexpected {response.status} {mime} at {response.url}')
