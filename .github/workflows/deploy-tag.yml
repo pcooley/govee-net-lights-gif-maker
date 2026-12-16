@@ -70,8 +70,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           for attempt in {1..6}; do
-            if node scripts/verify-production.mjs "$SITE_URL"; then
-              printf '\nVerified the release marker, homepage, and editor assets.\n' >> "$GITHUB_STEP_SUMMARY"
+            if node scripts/verify-production.mjs "$SITE_URL" && python3 scripts/check-discovery.py https://netlightstudio.com/; then
+              printf '\nVerified the release marker, homepage, editor assets, robots.txt, and sitemap.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             [[ "$attempt" == 6 ]] || sleep 5
