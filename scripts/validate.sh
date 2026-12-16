@@ -7,8 +7,8 @@ major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
 case $major in
   ''|*[!0-9]*) major=0 ;;
 esac
-if [ "$major" -lt 22 ]; then
-  echo "Node.js 22 or later is required (found $(node -v 2>/dev/null || echo 'no node')). Run 'nvm use' to select the version in .nvmrc." >&2
+if [ "$major" -lt 26 ]; then
+  echo "Node.js 26 or later is required (found $(node -v 2>/dev/null || echo 'no node')). Run 'nvm use' to select the version in .nvmrc." >&2
   exit 1
 fi
 
