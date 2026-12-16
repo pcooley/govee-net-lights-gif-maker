@@ -11,7 +11,7 @@ The app lives in `dist/`. Cloudflare serves that directory and runs the AI inspi
 
 ## Local validation
 
-Run `npm run validate` from the repository root. The [README](README.md#validate-changes) covers one-time setup. The command checks JavaScript syntax and static assets, runs Worker tests, and exercises AI JSON import, Timeline playback, and GIF export in headless Chromium. GitHub runs the same checks on PRs and version tags.
+Run `npm run validate` from the repository root. The [README](README.md#validate-changes) covers one-time setup. The command checks JavaScript syntax and static assets, runs Worker tests, and exercises AI JSON import, Timeline playback, and GIF export in headless Chromium. GitHub runs the same checks on PRs and version tags. It also checks the Node major first and stops with a clear message below 22, so select the version in `.nvmrc` with `nvm use` rather than working around a `SyntaxError` in `dist/`.
 
 Check any changed behavior outside this coverage in the browser or Cloudflare preview.
 
