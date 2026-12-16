@@ -1,0 +1,36 @@
+# Dependabot version updates.
+#
+# Patch and minor bumps are grouped into one pull request per ecosystem so a
+# busy week of Playwright releases is a single review. Major versions are
+# deliberately left out of the groups, so they arrive as individual pull
+# requests and get their own review.
+#
+# Every pull request this opens runs the same checks as a hand-written one:
+# "Validate release site" and "Workers Builds: govee-net-lights-gif-maker" are
+# required on main, so an update that cannot be validated cannot be merged.
+
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
