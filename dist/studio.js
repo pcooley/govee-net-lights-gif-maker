@@ -573,6 +573,8 @@ function describeDownload(source, name, count, rate) {
 
 function describeTimeline() {
   describeDownload('timeline', sampleVisible ? 'Sample animation' : 'Timeline', frames.length, fps);
+  if (checkedArt) describeArtReview();
+  describeAiPreview();
 }
 
 function presetCapacity() {
@@ -797,6 +799,11 @@ function undo() {
   if (!history.length) return;
   stop();
   const last = history.pop();
+  if (last === importedEdit) {
+    importedEdit = null;
+    $('apply-feedback').textContent = '';
+    aiTutorial.advance('paste');
+  }
   frames = last.frames;
   frameNames = last.frameNames;
   selected = last.selected;
@@ -978,6 +985,10 @@ function setCreationMode(mode) {
   $('export-options').open = false;
   $('preset-library').hidden = !browsing;
   $('scroll-text').hidden = !scrolling;
+  const sidebar = workspace.querySelector('.sidebar');
+  const editor = workspace.querySelector('.editor');
+  if (mode === 'prompt' && editor.nextElementSibling === sidebar) editor.before(sidebar);
+  else if (mode !== 'prompt' && sidebar.nextElementSibling === editor) sidebar.before(editor);
   $('prompt-workflow').hidden = mode !== 'prompt';
   aiTutorial.setActive(mode === 'prompt');
   document.querySelectorAll('[data-drawing]').forEach(control => { control.hidden = !drawing; });
@@ -1144,38 +1155,36 @@ $('preset-download').addEventListener('click', () => {
 });
 
 let requestedStory = null;
+let promptCopyRequest = 0;
 async function copyChatPrompt(frameCount, copyButton, plan) {
   const description = $('art-prompt').value.trim();
   if (!description) {
-    promptFeedback('copy-feedback', 'Describe your animation in step 1 first.', true);
+    promptFeedback('copy-feedback', 'Enter an idea before copying your prompt.', true);
     $('art-prompt').focus();
     return;
   }
 
-  const sourceModel = modelId;
+  const request = ++promptCopyRequest;
   const built = $('built-prompt');
-  requestedStory = plan;
+  requestedStory = plan || { total: frameCount };
+  if (checkedArt) describeArtReview();
   built.value = chatArtPrompt(description, frameCount, fps, '', plan);
-  $('run-prompt-step').hidden = false;
-  $('import-prompt-step').hidden = false;
+  aiTutorial.advance('chat');
 
   try {
     await navigator.clipboard.writeText(built.value);
-    if (sourceModel !== modelId) return;
+    if (request !== promptCopyRequest) return;
     built.hidden = true;
-    promptFeedback('copy-feedback', 'Prompt copied. Paste it into your AI chat and send it. Then paste the JSON response below.');
+    promptFeedback('copy-feedback', 'Prompt copied. Paste it into your AI chat.');
   } catch (_) {
-    if (sourceModel !== modelId) return;
+    if (request !== promptCopyRequest) return;
     built.hidden = false;
     if (document.activeElement === copyButton) {
       built.focus();
       built.select();
-      promptFeedback('copy-feedback', 'Copy the selected prompt, then run it in your AI chat.');
-    } else {
-      promptFeedback('copy-feedback', 'Copy the prompt, then run it in your AI chat.');
     }
+    promptFeedback('copy-feedback', 'Clipboard access failed. Copy the prompt from the box and paste it into your AI chat.');
   }
-  aiTutorial.advance('chat', { scroll: built.hidden && document.activeElement === copyButton });
 }
 
 $('copy-art').addEventListener('click', event => copyChatPrompt(1, event.currentTarget));
@@ -1184,10 +1193,32 @@ $('copy-animation').addEventListener('click', event => {
   if (!plan.error) copyChatPrompt(plan.total, event.currentTarget, plan);
 });
 
-let checkedFrames = null;
+let checkedArt = null;
+let importedEdit = null;
 const artData = $('art-data');
 const repairPrompt = $('repair-prompt');
 const checkJsonBlock = $('check-json-block');
+
+function describeAiPreview() {
+  const preview = creationMode === 'prompt' && importedEdit;
+  $('canvas-title').textContent = preview ? 'Preview animation' : 'Canvas';
+  $('ai-preview-actions').hidden = $('preview-prompt-step').hidden = !preview;
+  $('undo-import').hidden = !preview || importedEdit !== history.at(-1);
+}
+
+function jumpToResponse() {
+  aiTutorial.advance('paste');
+  jumpTo(artData);
+}
+
+$('jump-to-response').addEventListener('click', jumpToResponse);
+$('back-to-response').addEventListener('click', jumpToResponse);
+$('preview-import').addEventListener('click', () => jumpTo($('canvas-title')));
+$('undo-import').addEventListener('click', () => {
+  if (!importedEdit || importedEdit !== history.at(-1)) return;
+  undo();
+  jumpToResponse();
+});
 
 $('copy-repair').addEventListener('click', async () => {
   const instructions = repairPrompt.value;
@@ -1203,7 +1234,7 @@ $('copy-repair').addEventListener('click', async () => {
 });
 
 function resetCheckedArt() {
-  checkedFrames = null;
+  checkedArt = null;
   $('apply-prompt-step').hidden = true;
   promptFeedback('import-feedback', '');
   artData.removeAttribute('aria-invalid');
@@ -1211,11 +1242,15 @@ function resetCheckedArt() {
   checkJsonBlock.hidden = true;
   repairPrompt.value = '';
   promptFeedback('repair-feedback', '');
-  promptFeedback('apply-feedback', '');
 }
 
 artData.addEventListener('input', () => {
-  resetCheckedArt();
+  if (checkedArt) {
+    resetCheckedArt();
+    promptFeedback('import-feedback', 'Response changed. Check it again before importing.');
+  } else if (artData.hasAttribute('aria-invalid')) {
+    resetCheckedArt();
+  }
   aiTutorial.responseChanged();
   save();
 });
@@ -1227,24 +1262,72 @@ $('clear-art').addEventListener('click', () => {
   save();
 });
 
-$('check-art').addEventListener('click', () => checkArtResponse(artData.value));
-checkJsonBlock.addEventListener('click', () => {
-  const block = findFencedJson(artData.value.trim());
-  if (block) checkArtResponse(block.payload);
+$('check-art').addEventListener('click', () => checkArtResponse());
+checkJsonBlock.addEventListener('click', () => checkArtResponse(true));
+$('cancel-art').addEventListener('click', () => {
+  resetCheckedArt();
+  aiTutorial.advance('paste');
+  promptFeedback('import-feedback', 'Review canceled. You can check the response again.');
+  jumpTo($('check-art'));
 });
 
-function checkArtResponse(input) {
+function artReviewEffects(count) {
+  const placeholder = hasBlankPlaceholder();
+  const retained = placeholder ? 0 : frames.length;
+  const appendCount = retained + count;
+  const replaceRate = requestedStory?.total === count ? requestedStory.rate ?? fps : fps;
+  return { placeholder, retained, appendCount, replaceRate };
+}
+
+function describeArtRun(count, rate) {
+  return count + (count === 1 ? ' frame' : ' frames') + ' · ' + rate + ' FPS · ' +
+    Number((count / rate).toFixed(2)) + ' s';
+}
+
+function describeArtReview() {
+  const { count } = checkedArt;
+  const { placeholder, retained, appendCount, replaceRate } = artReviewEffects(count);
+  const summary = count + (count === 1 ? ' valid frame' : ' valid frames') + ' · ' + modelId + ' · ' + gridLabel() + ' pixels';
+  $('review-summary').textContent = summary;
+  $('review-warning').textContent = requestedStory && requestedStory.total !== count
+    ? 'The prompt requested ' + requestedStory.total + (requestedStory.total === 1 ? ' frame' : ' frames') +
+      '. This reply has ' + count + '. Both choices keep the timeline at ' + fps + ' FPS.'
+    : '';
+  const capacity = appendCount > LIMIT;
+  $('load-art').disabled = capacity;
+  $('append-effect').textContent = capacity
+    ? 'Appending would create ' + appendCount + ' frames. The timeline holds up to ' + LIMIT + ' frames.'
+    : (placeholder ? 'Uses the blank placeholder.' : 'Keeps ' + retained + (retained === 1 ? ' existing frame.' : ' existing frames.')) +
+      ' Result: ' + describeArtRun(appendCount, fps) + '.';
+  $('replace-effect').textContent = (placeholder ? 'Uses the blank placeholder.' :
+    'Removes ' + retained + (retained === 1 ? ' existing frame.' : ' existing frames.')) +
+    ' Result: ' + describeArtRun(count, replaceRate) + '.';
+}
+
+function artResponsePayload(raw, extractBlock) {
+  return extractBlock ? findFencedJson(raw.trim())?.payload || raw : raw;
+}
+
+function checkArtResponse(extractBlock = false) {
   resetCheckedArt();
+  aiTutorial.responseChanged();
+  const raw = artData.value;
+  if (!raw.trim()) {
+    artData.setAttribute('aria-invalid', 'true');
+    promptFeedback('import-feedback', 'Paste the JSON reply before checking it.', true);
+    return;
+  }
+
+  const input = artResponsePayload(raw, extractBlock);
   try {
-    checkedFrames = loadPromptArt(input);
-    const count = checkedFrames.length;
+    const count = loadPromptArt(input).length;
+    checkedArt = { raw, extractBlock, count };
     const kind = count === 1 ? 'frame' : 'frames';
-    promptFeedback('import-feedback', count + ' valid ' + gridLabel() + ' ' + kind + ' ready to import.' + (requestedStory ? (requestedStory.total === count ? ' Replace uses ' + requestedStory.rate + ' FPS. Append keeps the current speed.' : ' Requested ' + requestedStory.total + ' frames. Import keeps the current speed.') : ''));
-    $('import-actions').hidden = false;
-    $('edit-imported').hidden = true;
+    promptFeedback('import-feedback', count + ' valid ' + gridLabel() + ' ' + kind + ' ready to review.');
+    describeArtReview();
     $('apply-prompt-step').hidden = false;
-    promptFeedback('apply-feedback', '');
-    aiTutorial.advance('apply', { scroll: true });
+    aiTutorial.advance('apply');
+    jumpTo($('review-title'));
   } catch (error) {
     const syntaxError = error instanceof SyntaxError;
     const block = syntaxError && input === artData.value && findFencedJson(input.trim());
@@ -1267,32 +1350,50 @@ function checkArtResponse(input) {
       'Parse the exact corrected payload and check its structure, frame count, and pixel bounds. Return the complete JSON object in a single fenced JSON code block with no text outside it.'
     ].filter(Boolean).join('\n');
     $('repair-art').hidden = false;
+    if (extractBlock) jumpTo($('check-art'));
   }
 }
 
 function importCheckedArt(replace) {
-  if (!checkedFrames) return;
-  const start = replace || hasBlankPlaceholder() ? 0 : frames.length;
-  const count = checkedFrames.length;
-  if (start + count > LIMIT) {
-    promptFeedback('apply-feedback', 'The timeline holds up to ' + LIMIT + ' frames. Delete some frames or choose Remove existing frames and import.', true);
+  if (!checkedArt) return;
+  if (checkedArt.raw !== artData.value) {
+    resetCheckedArt();
+    aiTutorial.responseChanged();
+    promptFeedback('import-feedback', 'Response changed. Check it again before importing.');
+    jumpTo($('check-art'));
     return;
   }
 
+  let incoming;
+  try {
+    incoming = loadPromptArt(artResponsePayload(artData.value, checkedArt.extractBlock));
+  } catch {
+    checkArtResponse(checkedArt.extractBlock);
+    return;
+  }
+  const count = incoming.length;
+  const { retained, appendCount, replaceRate } = artReviewEffects(count);
+  if (!replace && appendCount > LIMIT) {
+    describeArtReview();
+    jumpTo($('review-title'));
+    return;
+  }
+
+  const start = replace ? 0 : retained;
   const description = $('art-prompt').value.trim() || 'Imported animation';
-  const message = 'Loaded ' + count + (count === 1 ? ' frame.' : ' frames.');
+  const message = 'Imported ' + count + (count === 1 ? ' frame.' : ' frames.');
+  resetCheckedArt();
   change(message, () => {
-    if (replace && requestedStory?.total === count) fps = requestedStory.rate;
+    if (replace) fps = replaceRate;
     requestedStory = null;
-    frames.splice(start, frames.length - start, ...checkedFrames);
-    frameNames.splice(start, frameNames.length - start, ...checkedFrames.map(() => description));
+    frames.splice(start, frames.length - start, ...incoming);
+    frameNames.splice(start, frameNames.length - start, ...incoming.map(() => description));
     selected = start;
+    importedEdit = history.at(-1);
   }, true);
-  checkedFrames = null;
-  $('import-actions').hidden = true;
-  $('edit-imported').hidden = false;
-  promptFeedback('apply-feedback', message + ' Play the timeline or edit the frames by hand.');
-  aiTutorial.advance('export', { scroll: true, focus: true });
+  $('apply-feedback').textContent = message;
+  aiTutorial.advance('export');
+  jumpTo($('canvas-title'));
 }
 
 $('load-art').addEventListener('click', () => importCheckedArt(false));
@@ -1673,8 +1774,10 @@ function applyProject(project, mode, resumeTutorial = false) {
   $('built-prompt').hidden = true;
   $('built-prompt').value = '';
   artData.value = typeof project.response === 'string' ? project.response : '';
-  $('import-prompt-step').hidden = !artData.value;
-  $('run-prompt-step').hidden = true;
+  promptCopyRequest++;
+  importedEdit = null;
+  $('apply-feedback').textContent = '';
+  $('prompt-extras').open = false;
   resetCheckedArt();
   promptFeedback('copy-feedback', '');
   promptFeedback('prompt-idea-feedback', '');

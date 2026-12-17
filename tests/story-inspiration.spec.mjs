@@ -22,6 +22,7 @@ test('idea generation follows the active story without sending or overwriting au
   await page.locator('#advanced > summary').click();
   await page.locator('#beats > summary').click();
   await field('text0').fill('private setup');
+  await page.locator('#prompt-extras > summary').click();
   await page.locator('#generate-prompt-idea').click();
   await expect(page.locator('#prompt-idea-text')).toContainText('3. Fox waves.');
   expect(requests[0].story).toMatchObject({ parts:3, frames:90, fps:6, scenes:[24,24,24], loop:'Return pan' });
