@@ -58,7 +58,8 @@ test('defaults to H6811 and keeps each model’s timeline and draft across visit
   await selector.selectOption('H6811');
   await expect(prompt).toHaveValue('Wide winter scene');
   await expect(count).toHaveText('2 frames');
-  await expect(response).toBeHidden();
+  await expect(response).toHaveValue('');
+  await expect(page.locator('#apply-prompt-step')).toBeHidden();
   await selector.selectOption('H6810');
   await expect(response).toHaveValue(animation(19));
   await page.getByRole('button', { name: 'Check response' }).click();

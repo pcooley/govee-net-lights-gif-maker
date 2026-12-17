@@ -170,7 +170,7 @@
   <div class="workspace" id="editor-workspace" data-mode="prompt">
     <section class="card editor" aria-labelledby="canvas-title">
       <div class="card-heading">
-        <div><h2 id="canvas-title" tabindex="-1">Canvas</h2><strong id="sample-label" hidden>Sample animation</strong><span class="metadata" id="editor-size">40 × 12 pixels</span></div>
+        <div><h2 id="canvas-title" tabindex="-1" aria-describedby="apply-feedback">Canvas</h2><strong id="sample-label" hidden>Sample animation</strong><span class="metadata" id="editor-size">40 × 12 pixels</span></div>
         <div class="actions" data-drawing hidden><button id="grid" class="button compact" type="button" aria-pressed="true">Grid</button><button id="clear" class="button compact" type="button">Clear</button></div>
       </div>
       <div class="stage">
@@ -201,6 +201,14 @@
             <button type="button" class="button compact" data-dismiss>Dismiss</button>
           </div>
         </div>
+        <div id="ai-preview-actions" hidden>
+          <p id="apply-feedback" class="prompt-feedback"></p>
+          <div class="actions">
+            <button type="button" class="button compact" id="undo-import">Undo import</button>
+            <button type="button" class="button compact" id="edit-imported">Edit frames</button>
+            <button type="button" class="button compact" id="back-to-response">Back to response</button>
+          </div>
+        </div>
         <p id="profile-note">Net View shows LED dots, glow, and estimated H6811 colors.</p>
       </div>
       <div class="canvas-tools" data-drawing hidden>
@@ -219,29 +227,14 @@
     <aside class="sidebar" aria-label="Art and animation settings">
       <section class="card settings" id="prompt-workflow" aria-labelledby="generate-title">
         <h2 id="generate-title">Create an animation with AI</h2>
-        <p>Describe your animation, then copy the prompt into a chat tool like ChatGPT, Claude, or Gemini. Paste the JSON response here to preview and export your GIF.</p>
+        <button type="button" class="button compact" id="jump-to-response">I already have a response</button>
         <ol class="prompt-steps">
           <li class="prompt-step">
             <h3>Describe your animation</h3>
             <div class="prompt-description">
               <label for="art-prompt">What should appear and how should it move?</label>
               <textarea id="art-prompt" maxlength="280" rows="3" placeholder="Describe the scene and what should move"></textarea>
-              <div class="prompt-idea">
-                <div aria-live="polite">
-                  <span class="metadata" id="prompt-idea-category"></span>
-                  <p id="prompt-idea-text"></p>
-                </div>
-                <div class="examples" aria-label="Example prompt actions">
-                  <button type="button" id="use-prompt-idea">Use example</button>
-                  <button type="button" id="next-prompt-idea">Another idea</button>
-                  <button type="button" id="generate-prompt-idea">Ask AI to Generate a new idea</button>
-                </div>
-                <p class="prompt-feedback" id="prompt-idea-feedback" role="status"></p>
-              </div>
             </div>
-          </li>
-          <li class="prompt-step">
-            <h3>Build the AI prompt</h3>
             <div id="story">
               <label>Format<select data-story="parts"><option value="1">Single scene</option><option value="2">Two-part story</option><option value="3">Three-part story</option></select></label>
               <label>Duration<select data-story="seconds"><option value="5">5 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label>
@@ -317,26 +310,40 @@
               </details>
             </div>
             <button type="button" class="button wide accent" id="copy-animation">Copy AI prompt</button>
-            <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
             <p id="copy-feedback" class="prompt-feedback" role="status"></p>
             <textarea id="built-prompt" aria-label="Generated AI prompt" rows="4" readonly hidden></textarea>
+            <details id="prompt-extras">
+              <summary>Examples and still images</summary>
+              <div class="detail-body">
+                <div class="prompt-idea">
+                  <div aria-live="polite">
+                    <span class="metadata" id="prompt-idea-category"></span>
+                    <p id="prompt-idea-text"></p>
+                  </div>
+                  <div class="examples" aria-label="Example prompt actions">
+                    <button type="button" id="use-prompt-idea">Use example</button>
+                    <button type="button" id="next-prompt-idea">Another idea</button>
+                    <button type="button" id="generate-prompt-idea">Ask AI to Generate a new idea</button>
+                  </div>
+                  <p class="prompt-feedback" id="prompt-idea-feedback" role="status"></p>
+                </div>
+                <button type="button" class="button compact" id="copy-art">Copy still-image prompt</button>
+              </div>
+            </details>
           </li>
-          <li class="prompt-step" id="run-prompt-step" hidden>
-            <h3>Run it in your AI chat</h3>
-            <p>Paste the prompt into your AI chat, send it, then paste the JSON response here.</p>
-            <div class="examples" id="tutorial-chat-links" aria-label="Open an AI chat">
+          <li class="prompt-step" id="import-prompt-step">
+            <h3>Copy and paste</h3>
+            <p id="handoff-instructions">Paste the prompt into your AI chat, send it, then bring the JSON reply back here.</p>
+            <div class="examples" id="tutorial-chat-links" aria-label="Optional AI chat links">
               <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT</a>
               <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>
               <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a>
             </div>
-          </li>
-          <li class="prompt-step" id="import-prompt-step" hidden>
-            <h3>Import the response</h3>
             <label for="art-data">AI response JSON</label>
-            <textarea id="art-data" aria-describedby="import-feedback" rows="4" placeholder="Paste the full JSON response"></textarea>
-            <button type="button" class="button wide" id="check-art">Check response</button>
-            <button type="button" class="button compact" id="clear-art">Clear JSON</button>
+            <textarea id="art-data" aria-describedby="handoff-instructions import-feedback" rows="4" placeholder="Paste the full JSON response"></textarea>
             <p id="import-feedback" class="prompt-feedback" role="status"></p>
+            <button type="button" class="button wide accent" id="check-art">Check response</button>
+            <button type="button" class="button compact" id="clear-art">Clear JSON</button>
             <button type="button" class="button compact" id="check-json-block" hidden>Check JSON block</button>
             <div id="repair-art" class="prompt-description" hidden>
               <p>Send these instructions in the same AI chat, then paste the corrected response above and select Check response again.</p>
@@ -347,14 +354,20 @@
             </div>
           </li>
           <li class="prompt-step" id="apply-prompt-step" hidden>
-            <h3>Generate animation</h3>
+            <h3 id="review-title" tabindex="-1" aria-describedby="review-summary review-warning">Review response</h3>
+            <p id="review-summary"></p>
+            <p id="review-warning" class="prompt-feedback" data-error="true"></p>
             <div id="import-actions" class="prompt-description">
-              <p id="import-question">Remove all existing frames before adding the new ones?</p>
-              <button type="button" class="button wide accent" id="load-art">Keep existing frames and append</button>
-              <button type="button" class="button wide" id="replace-art">Remove existing frames and import</button>
+              <p id="append-effect"></p>
+              <button type="button" class="button wide" id="load-art" aria-describedby="append-effect">Keep existing frames and append</button>
+              <p id="replace-effect"></p>
+              <button type="button" class="button wide" id="replace-art" aria-describedby="replace-effect">Remove existing frames and import</button>
+              <button type="button" class="button compact" id="cancel-art">Cancel review</button>
             </div>
-            <p id="apply-feedback" class="prompt-feedback" role="status"></p>
-            <button type="button" class="button compact" id="edit-imported" hidden>Edit frames</button>
+          </li>
+          <li class="prompt-step" id="preview-prompt-step" hidden>
+            <h3>Preview animation</h3>
+            <button type="button" class="button wide accent" id="preview-import">Go to playback and export</button>
           </li>
         </ol>
       </section>

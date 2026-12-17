@@ -17,7 +17,7 @@ const aiTutorial = (() => {
     chat: {
       target: 'tutorial-chat-links',
       title: 'Send the prompt to your AI chat',
-      tip: 'Open one of the chat tools below in a new tab. Paste the prompt into the chat and send it. Copy the JSON response and come back here. If the prompt did not copy automatically, copy the selected text first.',
+      tip: 'Paste the prompt into your AI chat and send it. Use one of the links below if you need a chat. Copy the JSON response and come back here. If the prompt did not copy automatically, copy the selected text first.',
       next: 'paste', nextLabel: 'I copied the response'
     },
     paste: {
@@ -28,7 +28,7 @@ const aiTutorial = (() => {
     apply: {
       target: 'import-actions',
       title: 'Add the animation to your project',
-      tip: 'Keep existing frames adds the new animation after your current frames. Choose Remove existing frames only when you want the new animation to replace them.'
+      tip: 'Compare the frame count, speed and duration for each choice before applying it. You can cancel and keep your reply.'
     },
     export: {
       target: 'export', before: 'timeline-delivery',
@@ -112,8 +112,9 @@ const aiTutorial = (() => {
     const target = highlighted;
     setStage('skipped');
     render();
-    if (target.matches('button, textarea')) target.focus({ preventScroll: true });
-    else get('prompt-mode').focus({ preventScroll: true });
+    const control = target.matches('button, textarea') ? target :
+      target.querySelector('button:not(:disabled), a[href]');
+    control?.focus({ preventScroll: true });
   });
   get('restart-ai-tutorial').addEventListener('click', event => {
     event.preventDefault();
@@ -129,10 +130,8 @@ const aiTutorial = (() => {
     },
     restoreWorkflow() {
       // Validation is transient. A saved reply can be checked again on return.
-      if (stage === 'apply') setStage('paste');
-      if (stage === 'chat' && get('art-prompt').value.trim()) get('run-prompt-step').hidden = false;
-      else if (stage === 'chat') setStage('copy');
-      if (stage === 'chat' || stage === 'paste') get('import-prompt-step').hidden = false;
+      if (stage === 'apply' || (stage === 'chat' && get('art-data').value.trim())) setStage('paste');
+      else if (stage === 'chat' && !get('art-prompt').value.trim()) setStage('copy');
     },
     responseChanged() {
       if (stage === 'chat' || stage === 'apply') advance('paste');

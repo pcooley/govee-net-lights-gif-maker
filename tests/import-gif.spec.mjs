@@ -57,13 +57,15 @@ test('appends, enforces timeline capacity, replaces, plays, and exports 60 frame
   await expect(count).toHaveText('61 frames');
 
   await checkResponse(page, validJson);
-  await append.click();
-  await expect(page.locator('#apply-feedback')).toContainText('holds up to 120 frames');
+  await expect(append).toBeDisabled();
+  await expect(append).toHaveAccessibleDescription(/would create 121 frames.*holds up to 120 frames/);
+  await expect(replace).toBeEnabled();
   await expect(count).toHaveText('61 frames');
   await replace.click();
   await expect(count).toHaveText('60 frames');
 
   await checkResponse(page, validJson);
+  await expect(append).toHaveAccessibleDescription(/120 frames · 6 FPS · 20 s/);
   await append.click();
   await expect(count).toHaveText('120 frames');
   await expect(page.getByRole('button', { name: 'Blank frame' })).toBeDisabled();
@@ -229,7 +231,7 @@ test('plans the snowman story in seconds and retains hidden scenes', async ({ pa
   await field('text4').fill('Wave and exit');
   await field('parts').selectOption('1');
   await field('parts').selectOption('3');
-  await field('move1').selectOption('Pan');
+  await field('move1').selectOption('Pan left');
   await field('move3').selectOption('Cut');
   await field('timing').selectOption('Custom');
   for (const [i, seconds] of [3,2,4,0,4,2].entries()) {
@@ -240,8 +242,16 @@ test('plans the snowman story in seconds and retains hidden scenes', async ({ pa
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
   for (const text of ['1–18','19–30','31–54','55–78','79–90','Wave and exit']) expect(prompt).toContain(text);
   await checkResponse(page, JSON.stringify({ ...animation, frames: animation.frames.concat(animation.frames.slice(0,30)) }));
+  await expect(page.locator('#review-summary')).toHaveText('90 valid frames · H6811 · 40 × 12 pixels');
+  await expect(page.locator('#replace-effect')).toContainText('90 frames · 6 FPS · 15 s');
   await page.locator('#replace-art').click();
+  await expect(page.locator('#canvas-title')).toBeFocused();
   await expect(page.locator('#frame-count')).toHaveText('90 frames');
+  const download = page.waitForEvent('download');
+  await page.locator('#export').click();
+  const gif = parseGIF(Uint8Array.from(await readFile(await (await download).path())).buffer);
+  expect([gif.lsd.width, gif.lsd.height]).toEqual([40, 12]);
+  expect(decompressFrames(gif, true)).toHaveLength(90);
   await page.reload();
   await expect(page.locator('#advanced')).not.toHaveAttribute('open', '');
   await expect(field('text4')).toHaveValue('Wave and exit');
@@ -376,6 +386,68 @@ test('manual copy stays in Studio and selects the prompt when clipboard access f
     await expect(page.getByRole('link', {name:'ChatGPT', exact:true})).toHaveAttribute('href','https://chatgpt.com/');
   }
   expect(errors).toEqual([]);
+});
+
+test('review cancellation and an edited reply leave the animation intact until explicitly applied', async ({ page }) => {
+  const canvas = page.locator('#canvas');
+  const snapshot = () => canvas.evaluate(element => element.toDataURL());
+  const original = await snapshot();
+  const reply = page.getByLabel('AI response JSON');
+  const chooseReplacement = page.locator('#replace-art');
+
+  await checkResponse(page, 'invalid');
+  await expect(reply).toHaveValue('invalid');
+  await expect(reply).toHaveAttribute('aria-invalid', 'true');
+  expect(await snapshot()).toBe(original);
+
+  await checkResponse(page, validJson);
+  await expect(page.locator('#review-title')).toBeFocused();
+  await page.getByRole('button', { name: 'Cancel review' }).click();
+  await expect(reply).toHaveValue(validJson);
+  await expect(chooseReplacement).toBeHidden();
+  expect(await snapshot()).toBe(original);
+
+  await checkResponse(page, validJson);
+  const shortReply = JSON.stringify({ ...animation, frames: animation.frames.slice(0, 2) });
+  await reply.fill(shortReply);
+  await expect(reply).toBeFocused();
+  await expect(chooseReplacement).toBeHidden();
+  await expect(page.locator('#import-feedback')).toHaveText('Response changed. Check it again before importing.');
+  expect(await snapshot()).toBe(original);
+
+  await page.getByRole('button', { name: 'Check response' }).click();
+  await expect(page.locator('#review-warning')).toContainText('The prompt requested 60 frames. This reply has 2.');
+  await chooseReplacement.click();
+  await expect(page.locator('#frame-count')).toHaveText('2 frames');
+  expect(await snapshot()).not.toBe(original);
+  await page.getByRole('button', { name: 'Undo import' }).click();
+  await expect(page.locator('#frame-count')).toHaveText('1 frame');
+  await expect(reply).toBeFocused();
+  await expect(reply).toHaveValue(shortReply);
+  expect(await snapshot()).toBe(original);
+});
+
+test('append and replace both use a blank placeholder and explain the result', async ({ page }) => {
+  await page.getByRole('button', { name: 'Draw by hand' }).click();
+  await page.getByRole('button', { name: 'Duplicate frame' }).click();
+  await page.getByRole('button', { name: 'Delete all frames' }).click();
+  await page.getByRole('button', { name: 'Create with AI' }).click();
+  await expect(page.locator('#frame-count')).toHaveText('1 frame');
+  const reply = JSON.stringify({ ...animation, frames: animation.frames.slice(0, 2) });
+  await checkResponse(page, reply);
+  await expect(page.locator('#append-effect')).toContainText('Uses the blank placeholder. Result: 2 frames · 6 FPS · 0.33 s.');
+  await expect(page.locator('#replace-effect')).toContainText('Uses the blank placeholder. Result: 2 frames · 6 FPS · 0.33 s.');
+  await page.locator('#load-art').click();
+  await expect(page.locator('#frame-count')).toHaveText('2 frames');
+});
+
+test('apply verifies the checked text before importing', async ({ page }) => {
+  await checkResponse(page, validJson);
+  await page.locator('#art-data').evaluate(field => { field.value = 'different'; });
+  await page.locator('#replace-art').click();
+  await expect(page.locator('#frame-count')).toHaveText('1 frame');
+  await expect(page.locator('#check-art')).toBeFocused();
+  await expect(page.locator('#import-feedback')).toContainText('Check it again');
 });
 
 test('preset capacity reflects the proposed edit and undo restores the timeline', async ({page}) => {
