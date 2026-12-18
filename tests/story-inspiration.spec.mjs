@@ -50,6 +50,7 @@ test('model unavailability uses a built-in idea and preserves the authored draft
   await page.locator('#art-prompt').fill('Keep my authored idea');
   await page.locator('#prompt-extras > summary').click();
   await page.locator('#generate-prompt-idea').click();
+  await expect(page.locator('#prompt-idea-feedback')).toContainText('built-in idea instead');
   await expect(page.locator('#prompt-idea-text')).not.toBeEmpty();
   await expect(page.locator('#use-prompt-idea')).toBeEnabled();
   await expect(page.locator('#art-prompt')).toHaveValue('Keep my authored idea');
