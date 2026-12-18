@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import collections from '../dist/prompt-ideas.js';
-import worker from './prompt-inspiration.mjs';
+import worker, { InspirationBudget } from './prompt-inspiration.mjs';
+import { DatabaseSync } from 'node:sqlite';
 
 const url = 'https://example.com/api/prompt-inspiration';
 const payload = { seed: collections[0].prompts[0], timeZone: 'UTC' };
@@ -21,9 +22,13 @@ function bindings({ allowed = true, reservation = 204 } = {}) {
     INSPIRATION_BUDGET: {
       getByName(name) {
         assert.equal(name, 'daily');
-        return { fetch: async () => {
+        return { fetch: async (url) => {
+          if (String(url).includes('/release/')) {
+            calls.released = (calls.released || 0) + 1;
+            return new Response(null, { status: 204 });
+          }
           calls.budget++;
-          return new Response(null, { status: reservation });
+          return new Response(null, { status: reservation, headers: reservation === 204 ? { 'X-Budget-Reservation': 'test-reservation' } : {} });
         } };
       }
     },
@@ -101,4 +106,88 @@ test('invalid settings cost nothing and an incomplete story never triggers anoth
   assert.deepEqual(calls, { budget:0, ai:0 });
   assert.equal((await worker.fetch(request({ ...payload, story }), env)).status, 502);
   assert.deepEqual(calls, { budget:1, ai:1 });
+});
+
+test('unavailable inference returns 503 and refunds only its own reservation', async () => {
+  const { env, calls } = bindings();
+  env.AI.run = async model => {
+    calls.ai++;
+    assert.equal(model, '@cf/meta/llama-3.3-70b-instruct-fp8-fast');
+    throw new Error('Model unavailable');
+  };
+  assert.equal((await worker.fetch(request(), env)).status, 503);
+  assert.deepEqual(calls, { budget: 1, ai: 1, released: 1 });
+  env.INSPIRATION_ENV = 'preview';
+  assert.equal((await worker.fetch(request(), env)).status, 503);
+  assert.deepEqual(calls, { budget: 1, ai: 2, released: 1 });
+});
+
+test('completed invalid output stays charged and a refund failure stays unavailable', async () => {
+  const { env, calls } = bindings();
+  env.AI.run = async () => ({ response: '' });
+  assert.equal((await worker.fetch(request(), env)).status, 502);
+  assert.equal(calls.released, undefined);
+  env.AI.run = async () => { throw new Error('Unavailable'); };
+  env.INSPIRATION_BUDGET.getByName = () => ({ fetch: async url => {
+    if (String(url).includes('/release/')) throw new Error('Refund unavailable');
+    return new Response(null, { status: 204, headers: { 'X-Budget-Reservation': 'failed-refund' } });
+  } });
+  assert.equal((await worker.fetch(request(), env)).status, 503);
+});
+
+function budgetDatabase() {
+  const db = new DatabaseSync(':memory:');
+  const ctx = { storage: {
+    sql: { exec(sql, ...values) {
+      const rows = db.prepare(sql).all(...values);
+      return { toArray: () => rows };
+    } },
+    transactionSync(work) {
+      db.exec('BEGIN');
+      try { const value = work(); db.exec('COMMIT'); return value; }
+      catch (error) { db.exec('ROLLBACK'); throw error; }
+    }
+  } };
+  return { db, budget: new InspirationBudget(ctx) };
+}
+const budgetRequest = path => new Request('https://budget.internal/' + path, { method: 'POST' });
+
+test('reservation refunds are idempotent, isolated and keep the 200-call ceiling', () => {
+  const { db, budget } = budgetDatabase();
+  try {
+    const tokens = Array.from({ length: 200 }, () => {
+      const response = budget.fetch(budgetRequest('reserve'));
+      assert.equal(response.status, 204);
+      return response.headers.get('X-Budget-Reservation');
+    });
+    assert.equal(new Set(tokens).size, 200);
+    assert.equal(budget.fetch(budgetRequest('reserve')).status, 429);
+    budget.fetch(budgetRequest('release/not-a-reservation'));
+    assert.equal(budget.fetch(budgetRequest('reserve')).status, 429);
+    budget.fetch(budgetRequest('release/' + tokens[10]));
+    budget.fetch(budgetRequest('release/' + tokens[10]));
+    assert.equal(db.prepare('SELECT used FROM daily_budget').get().used, 199);
+    assert.equal(budget.fetch(budgetRequest('reserve')).status, 204);
+    assert.equal(budget.fetch(budgetRequest('reserve')).status, 429);
+    assert.equal(budget.fetch(new Request('https://budget.internal/reserve')).status, 405);
+    assert.equal(budget.fetch(budgetRequest('other')).status, 404);
+  } finally { db.close(); }
+});
+
+test('old-day refunds cannot decrement the current budget and existing counts survive', () => {
+  const { db, budget } = budgetDatabase();
+  try {
+    budget.fetch(budgetRequest('reserve'));
+    const today = new Date().toISOString().slice(0, 10);
+    db.prepare('UPDATE daily_budget SET used = 199').run();
+    db.prepare('INSERT INTO budget_reservations VALUES (?, ?)').run('yesterday', '2000-01-01');
+    budget.fetch(budgetRequest('release/yesterday'));
+    assert.equal(db.prepare('SELECT used FROM daily_budget').get().used, 199);
+    assert.equal(budget.fetch(budgetRequest('reserve')).status, 204);
+    assert.equal(budget.fetch(budgetRequest('reserve')).status, 429);
+    assert.equal(db.prepare('SELECT utc_day FROM daily_budget').get().utc_day, today);
+    db.prepare("UPDATE daily_budget SET utc_day = '2000-01-01'").run();
+    assert.equal(budget.fetch(budgetRequest('reserve')).status, 204);
+    assert.equal(db.prepare('SELECT used FROM daily_budget').get().used, 1);
+  } finally { db.close(); }
 });
