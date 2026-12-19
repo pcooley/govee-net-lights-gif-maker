@@ -104,6 +104,12 @@ test('completes a one-idea animation without the tutorial at 320 pixels', async 
     expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
   await page.keyboard.press('Tab');
+  await expect(page.locator('#response-play')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#response-play')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#response-play')).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Tab');
   await expect(page.locator('#load-art')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(replace).toBeFocused();

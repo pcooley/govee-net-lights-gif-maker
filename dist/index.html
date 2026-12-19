@@ -301,6 +301,8 @@
                   <p>Set transitions and the loop in Storyboard &amp; timing. Effects share the existing time.</p>
                 </details>
                 <details id="technical"><summary>Technical settings</summary>
+                  <label>AI reply delivery<select data-story="delivery"><option value="paste">Copyable JSON</option><option value="file">JSON file (if supported)</option></select></label>
+                  <p>File creation depends on your AI chat. You can always paste its complete JSON reply instead.</p>
                   <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="duration">Duration priority</option><option value="frames">Frame priority</option></select></label>
                   <label for="chat-frames">Animation frames</label>
                   <input data-story="count" id="chat-frames" type="number" min="2" max="120" value="30">
@@ -350,6 +352,12 @@
               <a href="https://claude.ai/" target="_blank" rel="noopener noreferrer">Claude</a>
               <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">Gemini</a>
             </div>
+            <div id="animation-drop" class="animation-drop">
+              <label for="animation-file">Choose animation JSON file</label>
+              <input id="animation-file" type="file" accept=".json,application/json" aria-describedby="animation-file-help animation-file-status">
+              <p id="animation-file-help">Choose a file or drop one here. Maximum 4 MB. Uses the selected display and the same speed settings as pasted JSON. Project backups belong in Recent projects → Import project JSON.</p>
+              <p id="animation-file-status" class="prompt-feedback" role="status"></p>
+            </div>
             <label for="art-data">AI response JSON</label>
             <textarea id="art-data" aria-describedby="handoff-instructions import-feedback" rows="4" placeholder="Paste the full JSON response"></textarea>
             <p id="import-feedback" class="prompt-feedback" role="status"></p>
@@ -368,6 +376,9 @@
             <h3 id="review-title" tabindex="-1" aria-describedby="review-summary review-warning">Review response</h3>
             <p id="review-summary"></p>
             <p id="review-warning" class="prompt-feedback" data-error="true"></p>
+            <canvas id="response-preview" width="40" height="12" role="img" aria-label="Animation to import"></canvas>
+            <button type="button" class="button compact" id="response-play" aria-pressed="false">Play response preview</button>
+            <p id="response-timing"></p>
             <div id="import-actions" class="prompt-description">
               <p id="append-effect"></p>
               <button type="button" class="button wide" id="load-art" aria-describedby="append-effect">Keep existing frames and append</button>

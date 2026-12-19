@@ -55,7 +55,8 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
     frameRate = plan.rate;
   }
   const animated = frameCount > 1;
-  const compact = animated && writerVersion === 2 && !linkBase;
+  const fileDelivery = animated && plan?.delivery === 'file';
+  const compact = animated && writerVersion === 2 && (!linkBase || fileDelivery);
   const directions = animated ? [
     'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED display. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
     'Draw horizontal runs as [x,y,"pixels"], measured from the top-left at (0,0). For example, [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
@@ -103,6 +104,7 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
   }
 
   return [
+    fileDelivery ? 'If your chat can create downloadable files, create animation.json containing exactly one complete JSON object matching the schema below, without Markdown fences, and return its download link. If file creation is unavailable, return the complete JSON object in one fenced JSON code block instead. Never return a placeholder or invent a download link.' :
     linkBase && !compact ? animationLinkInstructions(linkBase, frameCount, frameRate) :
     'Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after the block. Inside, use double-quoted JSON strings and include every required entry.',
     ...directions,
@@ -117,6 +119,7 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
       : 'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
     'The JSON object must match this schema. Do not include comments, trailing commas, or placeholders.',
     JSON.stringify(compact ? compactArtSchema(frameCount, WIDTH, HEIGHT, plan?.cap) : promptArtSchema(frameCount, plan?.cap), null, 2),
+    fileDelivery ? 'Before sending, parse the exact contents of animation.json (or the fallback JSON block), validate against the schema, and fix failures before returning the complete file or fallback JSON.' :
     'Before sending, parse the exact contents of the code block and check it against the schema if you can run a validator. Otherwise check each required field and count manually. Fix any failures and recheck the final block.',
     compact ? 'Check frameCount, rectangular sprite rows, palette references, increasing key frames and active ranges. Frame references start at 1. Check clipping, full exits, scene boundaries, total duration and the last-to-first transition. Return every required field.' : animated
       ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ ' + WIDTH + '. Fill in every frame explicitly, even when a pose repeats. For a long animation, move shared pixels into the background and use fewer runs rather than omitting frames.'
@@ -174,6 +177,7 @@ function identifyAnimationVersion(art) {
   if (art.format === 'netlight-studio-project' || Object.hasOwn(art, 'project') && Object.hasOwn(art, 'model')) {
     throw Error('This is a project backup. Use Recent projects → Import project JSON.');
   }
+  if (Object.hasOwn(art, 'animation') && Object.hasOwn(art, 'model')) throw Error('This JSON wraps an animation with settings. Import only its animation object, and select the matching display and speed first.');
   if (named && art.format !== ANIMATION_FORMAT) throw Error('Unsupported animation format. Update Netlight Studio or choose an animation JSON file.');
   if (named && !versioned) throw Error('The animation format is missing its version. Ask your AI to include the complete format header.');
   if (versioned) {

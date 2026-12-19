@@ -185,6 +185,12 @@ footer strong { color: var(--text); font-weight: 600; }
 #import-actions > button + p { margin-top: 4px; }
 #cancel-art { justify-self: start; }
 #ai-preview-actions .actions { flex-wrap: wrap; margin-top: 6px; }
+.animation-drop { border: 1px dashed var(--border); border-radius: 8px; padding: 12px; margin: 12px 0; overflow-wrap: anywhere; }
+.animation-drop[data-drag="true"] { border-color: var(--green); background: rgb(190 240 125 / 8%); }
+.animation-drop input { width: 100%; min-width: 0; min-height: 44px; color: var(--text); font: inherit; }
+.animation-drop input::file-selector-button { box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--control); color: var(--text); font: inherit; cursor: pointer; }
+.animation-drop input:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+#response-preview { display: block; width: 100%; max-height: 240px; object-fit: contain; image-rendering: pixelated; margin: 12px 0; background: #090a0e; }
 .examples a { color: var(--green); font-size: .875rem; }
 .workspace[data-mode="prompt"] #canvas { cursor: default; touch-action: auto; }
 @media (min-width: 851px) {

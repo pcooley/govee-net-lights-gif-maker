@@ -164,3 +164,11 @@ test('legacy size allowances preserve large historical files with explicit bound
   art.frames=Array.from({length:26},()=>[]);assert.equal(load(art,96,96).length,26);
   art.frames.push([]);assert.throws(()=>load(art,96,96),/expanded pixel/);
 });
+
+test('file delivery preserves automatic current format with a complete JSON fallback',()=>{
+  const plan={total:20,rate:4,delivery:'file',segments:[],notes:[]};
+  const text=context.chatArtPrompt('Snow',20,4,'https://example.com/',plan);
+  assert(text.startsWith('If your chat can create downloadable files'));assert(text.includes('netlight-studio-animation'));
+  assert(!text.includes('import gzip'));assert(!text.includes('Fill in every frame explicitly'));
+  assert.throws(()=>load({model:'H6811',animation:{}}),/Import only its animation object/);
+});
