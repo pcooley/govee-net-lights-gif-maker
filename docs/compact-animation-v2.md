@@ -124,7 +124,9 @@ per the amended product requirement, not based on measured live-provider quality
 
 ## Version dispatch and compatibility
 
-The public schema is `/schemas/animation-v2.schema.json`. Published version paths
+The public schemas are `/schemas/animation-v1.schema.json` and
+`/schemas/animation-v2.schema.json`. Canonical examples are in
+`docs/fixtures/compact-current/`; original preview examples remain frozen. Published version paths
 and rendering semantics are immutable; incompatible future contracts require a
 new numeric version and a new adapter. The preview schema snapshot is retained
 in `compact-animation-v2-preview.schema.json`; its version-only files still load.

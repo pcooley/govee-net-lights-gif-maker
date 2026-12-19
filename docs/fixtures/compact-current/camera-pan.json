@@ -1,0 +1,119 @@
+{
+  "format": "netlight-studio-animation",
+  "version": 2,
+  "palette": {
+    "A": "#FFFFFF",
+    "B": "#F13B2A",
+    "C": "#77CCFF",
+    "D": "#FFB34D"
+  },
+  "frameCount": 120,
+  "background": [],
+  "sprites": {
+    "hill": [
+      "..C..",
+      ".CCC.",
+      "CCCCC"
+    ],
+    "fox": [
+      "D.D.",
+      "DDDD",
+      ".DD.",
+      "D..D"
+    ]
+  },
+  "tracks": [
+    {
+      "from": 1,
+      "to": 120,
+      "keys": [
+        [
+          1,
+          0,
+          2,
+          "hill"
+        ]
+      ],
+      "wrap": "x"
+    },
+    {
+      "from": 1,
+      "to": 120,
+      "keys": [
+        [
+          1,
+          20,
+          2,
+          "hill"
+        ]
+      ],
+      "wrap": "x"
+    },
+    {
+      "from": 1,
+      "to": 120,
+      "keys": [
+        [
+          1,
+          10,
+          7,
+          "fox"
+        ]
+      ],
+      "wrap": "x",
+      "group": "near"
+    }
+  ],
+  "camera": {
+    "keys": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        60,
+        40,
+        0
+      ],
+      [
+        61,
+        40,
+        0
+      ],
+      [
+        120,
+        0,
+        0
+      ]
+    ],
+    "interpolation": "linear"
+  },
+  "groups": {
+    "near": {
+      "keys": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          60,
+          -40,
+          0
+        ],
+        [
+          61,
+          -40,
+          0
+        ],
+        [
+          120,
+          0,
+          0
+        ]
+      ],
+      "interpolation": "linear"
+    }
+  }
+}
