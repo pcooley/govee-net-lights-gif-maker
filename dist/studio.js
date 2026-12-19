@@ -1198,6 +1198,99 @@ let importedEdit = null;
 const artData = $('art-data');
 const repairPrompt = $('repair-prompt');
 const checkJsonBlock = $('check-json-block');
+let artInputGeneration = 0;
+let responseTimer;
+let responseFrame = 0;
+let responseRate = 0;
+
+function stopResponsePreview() {
+  clearInterval(responseTimer);
+  responseTimer = null;
+  $('response-play').setAttribute('aria-pressed', 'false');
+  $('response-play').textContent = 'Play response preview';
+}
+
+function paintResponsePreview() {
+  if (!checkedArt) return;
+  const target = $('response-preview');
+  target.width = WIDTH * 8;
+  target.height = HEIGHT * 8;
+  paintCanvas(target, checkedArt.preview[responseFrame], 8, false);
+}
+
+$('response-play').addEventListener('click', () => {
+  if (responseTimer) return stopResponsePreview();
+  if (!checkedArt || checkedArt.count < 2) return;
+  const rate = artReviewEffects(checkedArt.count).replaceRate;
+  responseRate = rate;
+  $('response-play').setAttribute('aria-pressed', 'true');
+  $('response-play').textContent = 'Pause response preview';
+  responseTimer = setInterval(() => {
+    if (!checkedArt || creationMode !== 'prompt' || document.hidden) return stopResponsePreview();
+    responseFrame = (responseFrame + 1) % checkedArt.count;
+    paintResponsePreview();
+  }, 1000 / rate);
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopResponsePreview(); });
+window.addEventListener('pagehide', stopResponsePreview);
+
+async function readAnimationFile(files) {
+  // Cancelled selection does not disturb the existing draft or review.
+  if (!files.length) return;
+  resetCheckedArt();
+  aiTutorial.responseChanged();
+  const generation = artInputGeneration, sourceModel = modelId, sourceProject = projectId;
+  const feedback = (message, error = false) => {
+    promptFeedback('animation-file-status', message, error);
+    if (error) $('animation-file').setAttribute('aria-invalid', 'true');
+    else $('animation-file').removeAttribute('aria-invalid');
+  };
+  if (files.length !== 1) return feedback('Choose one animation JSON file at a time.', true);
+  const file = files[0];
+  if (!file.size) return feedback('This file is empty. Choose a complete animation JSON file.', true);
+  if (file.size > ART_IMPORT_LIMITS.bytes) return feedback('Animation JSON exceeds 256 KiB. Choose a smaller file. Project backups belong in Recent projects → Import project JSON.', true);
+  feedback('Reading ' + file.name + '…');
+  try {
+    const text = await file.text();
+    if (generation !== artInputGeneration || sourceModel !== modelId || sourceProject !== projectId || switching || creationMode !== 'prompt') {
+      if (generation === artInputGeneration) feedback('The project changed while reading. Choose the file again.');
+      return;
+    }
+    checkArtResponse(false, text);
+    feedback(checkedArt ? 'Checked ' + file.name + '.' : 'Could not use ' + file.name + '. See the validation details below.', !checkedArt);
+    if (checkedArt) save();
+  } catch {
+    if (generation === artInputGeneration) feedback('Could not read this file. Choose it again or paste its JSON.', true);
+  }
+}
+
+$('animation-file').addEventListener('change', event => {
+  const files = Array.from(event.target.files);
+  event.target.value = ''; // Selecting the same file again must trigger change.
+  readAnimationFile(files);
+});
+const animationDrop = $('animation-drop');
+const hasFiles = event => Array.from(event.dataTransfer?.types || []).includes('Files');
+animationDrop.addEventListener('dragover', event => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+  animationDrop.dataset.drag = 'true';
+});
+animationDrop.addEventListener('dragleave', event => {
+  if (!(event.relatedTarget instanceof Node) || !animationDrop.contains(event.relatedTarget)) delete animationDrop.dataset.drag;
+});
+animationDrop.addEventListener('drop', event => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  delete animationDrop.dataset.drag;
+  readAnimationFile(Array.from(event.dataTransfer.files));
+});
+// An accidental drop outside the import box must not replace the editor tab.
+for (const type of ['dragover', 'drop']) document.addEventListener(type, event => {
+  if (hasFiles(event) && !(event.target instanceof HTMLInputElement && event.target.type === 'file')) event.preventDefault();
+});
 
 function describeAiPreview() {
   const preview = creationMode === 'prompt' && importedEdit;
@@ -1234,6 +1327,11 @@ $('copy-repair').addEventListener('click', async () => {
 });
 
 function resetCheckedArt() {
+  artInputGeneration++;
+  stopResponsePreview();
+  responseFrame = 0;
+  promptFeedback('animation-file-status', '');
+  $('animation-file').removeAttribute('aria-invalid');
   checkedArt = null;
   $('apply-prompt-step').hidden = true;
   promptFeedback('import-feedback', '');
@@ -1245,10 +1343,12 @@ function resetCheckedArt() {
 }
 
 artData.addEventListener('input', () => {
+  artInputGeneration++;
+  promptFeedback('animation-file-status', '');
   if (checkedArt) {
     resetCheckedArt();
     promptFeedback('import-feedback', 'Response changed. Check it again before importing.');
-  } else if (artData.hasAttribute('aria-invalid')) {
+  } else if (artData.hasAttribute('aria-invalid') || $('animation-file').hasAttribute('aria-invalid')) {
     resetCheckedArt();
   }
   aiTutorial.responseChanged();
@@ -1287,6 +1387,7 @@ function describeArtRun(count, rate) {
 function describeArtReview() {
   const { count } = checkedArt;
   const { placeholder, retained, appendCount, replaceRate } = artReviewEffects(count);
+  if (responseTimer && responseRate !== replaceRate) stopResponsePreview();
   const summary = count + (count === 1 ? ' valid frame' : ' valid frames') + ' · ' + modelId + ' · ' + gridLabel() + ' pixels';
   $('review-summary').textContent = summary;
   $('review-warning').textContent = requestedStory && requestedStory.total !== count
@@ -1302,35 +1403,42 @@ function describeArtReview() {
   $('replace-effect').textContent = (placeholder ? 'Uses the blank placeholder.' :
     'Removes ' + retained + (retained === 1 ? ' existing frame.' : ' existing frames.')) +
     ' Result: ' + describeArtRun(count, replaceRate) + '.';
+  $('response-timing').textContent = 'Response preview: ' + describeArtRun(count, replaceRate) +
+    (replaceRate !== fps ? '. Appending keeps the existing ' + fps + ' FPS.' : '.');
+  $('response-play').disabled = count < 2;
 }
 
 function artResponsePayload(raw, extractBlock) {
   return extractBlock ? findFencedJson(raw.trim())?.payload || raw : raw;
 }
 
-function checkArtResponse(extractBlock = false) {
+function checkArtResponse(extractBlock = false, fileInput) {
   resetCheckedArt();
   aiTutorial.responseChanged();
-  const raw = artData.value;
+  const fromFile = fileInput !== undefined;
+  const raw = fromFile ? fileInput : artData.value;
   if (!raw.trim()) {
-    artData.setAttribute('aria-invalid', 'true');
-    promptFeedback('import-feedback', 'Paste the JSON reply before checking it.', true);
+    if (!fromFile) artData.setAttribute('aria-invalid', 'true');
+    promptFeedback('import-feedback', fromFile ? 'This file contains no JSON. Choose a complete animation JSON file.' : 'Paste the JSON reply before checking it.', true);
     return;
   }
 
   const input = artResponsePayload(raw, extractBlock);
   try {
-    const count = loadPromptArt(input).length;
-    checkedArt = { raw, extractBlock, count };
+    const preview = loadPromptArt(input);
+    const count = preview.length;
+    if (fromFile) artData.value = raw;
+    checkedArt = { raw, extractBlock, count, preview };
     const kind = count === 1 ? 'frame' : 'frames';
     promptFeedback('import-feedback', count + ' valid ' + gridLabel() + ' ' + kind + ' ready to review.');
     describeArtReview();
     $('apply-prompt-step').hidden = false;
+    paintResponsePreview();
     aiTutorial.advance('apply');
     jumpTo($('review-title'));
   } catch (error) {
     const syntaxError = error instanceof SyntaxError;
-    const block = syntaxError && input === artData.value && findFencedJson(input.trim());
+    const block = !fromFile && syntaxError && input === artData.value && findFencedJson(input.trim());
     checkJsonBlock.hidden = !block || block.standalone || !block.payload;
     const frameHint = syntaxError ? findMissingFrameBracket(input) : '';
     const message = syntaxError
@@ -1338,7 +1446,7 @@ function checkArtResponse(extractBlock = false) {
         ? 'Copy just the JSON block, or send the fix instructions below to your AI chat.'
         : 'Check the single JSON block found in your paste, or send the fix instructions below.'))
       : error.message;
-    artData.setAttribute('aria-invalid', 'true');
+    if (!fromFile) artData.setAttribute('aria-invalid', 'true');
     promptFeedback('import-feedback', 'Could not import this response. ' + message, true);
     repairPrompt.value = [
       'Please fix your previous JSON response for Netlight Studio. Keep the same scene and requested frame count.',

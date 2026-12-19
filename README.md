@@ -70,3 +70,13 @@ v2. Sprites and motion tracks expand into the same editable timeline as ordinary
 JSON. Standard explicit frames remain the default, and both formats can be pasted
 into **AI response JSON**. Saved project versions are independent. See the
 [format contract, limits, and examples](docs/compact-animation-v2.md).
+
+### Import an AI animation file
+
+Choose **Create with AI → Choose animation JSON file**, or drop one JSON file
+into that box. Check the response preview and settings, then append or replace.
+Pasted JSON still works. Files use the selected display and the existing speed
+rules; project backups belong in **Recent projects → Import project JSON**.
+The limit is 256 KiB. To ask a capable chat for a downloadable file, choose
+**Advanced story settings → Technical settings → AI reply delivery → JSON file
+(if supported)**. See [file formats, limits and timing](docs/animation-file-import.md).

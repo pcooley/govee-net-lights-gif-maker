@@ -124,3 +124,22 @@ test('literal v1 and still-image import remain unchanged; compact prompts use on
   const literal=context.chatArtPrompt('Snow',20,4,'',{...plan,format:'literal'});assert(literal.includes('Fill in every frame explicitly'));assert(literal.includes('"frames":'));
   const still=context.chatArtPrompt('Snow',1,4,'',plan);assert(!still.includes('"version"'));assert(still.includes('"rows"'));
 });
+
+test('animation file and paste share limits and distinguish backups and settings envelopes',()=>{
+  assert.throws(()=>load({format:'netlight-studio-project',version:2,model:'H6811',project:{}}),/Recent projects → Import project JSON/);
+  assert.throws(()=>load({model:'H6811',animation:{},fps:6,frameCount:2}),/Import only its animation object/);
+  assert.throws(()=>context.loadPromptArt(' '.repeat(262145)),/256 KiB/);
+  assert.throws(()=>load({palette:{A:'#FFFFFF'},background:[],frames:[Array.from({length:16385},()=>[0,0,'A']),[]]}),/16384 pixel-run/);
+  assert.throws(()=>load({palette:{},background:[],frames:Array.from({length:120},()=>[])},96,96),/expanded pixel/);
+});
+
+test('optional file prompts request a real download with complete JSON fallback',()=>{
+  const plan={total:20,rate:4,cap:12,delivery:'file',segments:[],notes:[]};
+  for(const format of ['literal','compact']){
+    const text=context.chatArtPrompt('Snow',20,4,'https://example.com/',{...plan,format});
+    assert(text.startsWith('If your chat can create downloadable files'));
+    assert(text.includes('animation.json'));assert(text.includes('If file creation is unavailable'));
+    assert(!text.includes('import gzip'));assert(!text.includes('Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after'));
+    assert.equal(text.includes('Fill in every frame explicitly'),format==='literal');
+  }
+});

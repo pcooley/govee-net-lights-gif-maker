@@ -1,5 +1,7 @@
 'use strict';
 
+const ART_IMPORT_LIMITS = Object.freeze({ bytes: 262144, runs: 16384, pixels: 240000 });
+
 function promptArtSchema(frameCount, cap = 12) {
   const properties = {
     palette: {
@@ -51,6 +53,7 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
   }
   const animated = frameCount > 1;
   const compact = animated && plan?.format === 'compact';
+  const fileDelivery = animated && plan?.delivery === 'file';
   const directions = animated ? [
     'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED display. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
     'Draw horizontal runs as [x,y,"pixels"], measured from the top-left at (0,0). For example, [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
@@ -97,6 +100,7 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
   }
 
   return [
+    fileDelivery ? 'If your chat can create downloadable files, create animation.json containing exactly one complete JSON object matching the schema below, without Markdown fences, and return its download link. If file creation is unavailable, return the complete JSON object in one fenced JSON code block instead. Never return a placeholder or invent a download link.' :
     linkBase && !compact ? animationLinkInstructions(linkBase, frameCount, frameRate) :
     'Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after the block. Inside, use double-quoted JSON strings and include every required entry.',
     ...directions,
@@ -111,7 +115,9 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
       : 'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
     'The JSON object must match this schema. Do not include comments, trailing commas, or placeholders.',
     JSON.stringify(compact ? compactArtSchema(frameCount, WIDTH, HEIGHT, plan?.cap) : promptArtSchema(frameCount, plan?.cap), null, 2),
-    'Before sending, parse the exact contents of the code block and check it against the schema if you can run a validator. Otherwise check each required field and count manually. Fix any failures and recheck the final block.',
+    fileDelivery
+      ? 'Before sending, parse the exact contents of animation.json (or the fallback JSON block) and validate the schema, frame count and pixel bounds if you can run code. Otherwise check each required field and count manually. Fix failures before returning the file or complete fallback JSON.'
+      : 'Before sending, parse the exact contents of the code block and check it against the schema if you can run a validator. Otherwise check each required field and count manually. Fix any failures and recheck the final block.',
     compact ? 'Check frameCount, rectangular sprite rows, palette references, increasing key frames and active ranges. Frame references start at 1. Check clipping, full exits, scene boundaries, total duration and the last-to-first transition. Return every required field.' : animated
       ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ ' + WIDTH + '. Fill in every frame explicitly, even when a pose repeats. For a long animation, move shared pixels into the background and use fewer runs rather than omitting frames.'
       : 'Count all ' + HEIGHT + ' rows and verify that each contains exactly ' + WIDTH + ' pixels.',
@@ -149,10 +155,17 @@ function findMissingFrameBracket(input) {
 }
 
 function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
+  if (new TextEncoder().encode(input).length > ART_IMPORT_LIMITS.bytes) throw new Error('Animation JSON exceeds 256 KiB. Use a smaller animation or the compact format.');
   const trimmed = input.trim();
   const fenced = findFencedJson(trimmed);
   const cleaned = fenced?.standalone ? fenced.payload : trimmed;
   const art = JSON.parse(cleaned);
+  if (art && Object.hasOwn(art, 'project') && Object.hasOwn(art, 'model')) {
+    throw new Error('This is a project backup. Use Recent projects → Import project JSON.');
+  }
+  if (art && Object.hasOwn(art, 'animation') && Object.hasOwn(art, 'model')) {
+    throw new Error('This JSON wraps an animation with settings. Import only its animation object, and select the matching display and speed first.');
+  }
   if (art && Object.hasOwn(art, 'version')) {
     if (art.version !== 2) throw new Error('Unsupported animation version. Use compact version 2 or the original unversioned palette/background/frames format.');
     if (new TextEncoder().encode(cleaned).length > COMPACT_LIMITS.bytes) throw new Error('Compact v2 $: input exceeds 256 KiB.');
@@ -184,10 +197,15 @@ function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
   if (!Array.isArray(art.frames) || art.frames.length < 2 || art.frames.length > LIMIT) {
     throw new Error('An animation must contain 2 to ' + LIMIT + ' frames.');
   }
+  if (width * height * art.frames.length > ART_IMPORT_LIMITS.pixels) throw new Error('Animation exceeds the expanded pixel limit.');
+
+  let runCount = 0;
+  let runPixels = 0;
 
   function drawRuns(frame, runs, label) {
     if (!Array.isArray(runs)) throw new Error(label + ' must contain an array of pixel runs.');
     for (const [index, run] of runs.entries()) {
+      if (++runCount > ART_IMPORT_LIMITS.runs) throw new Error('Animation exceeds the 16384 pixel-run limit.');
       if (!Array.isArray(run) || run.length !== 3) {
         throw new Error(label + ', run ' + (index + 1) + ' must be a [x, y, "pixels"] array.');
       }
@@ -196,6 +214,8 @@ function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
           typeof pixels !== 'string' || !/^[.A-L]+$/.test(pixels) || x + pixels.length > width) {
         throw new Error(label + ' has an invalid run. Use dots or A–L and stay inside the ' + (width + ' × ' + height) + ' display.');
       }
+      runPixels += pixels.length;
+      if (runPixels > ART_IMPORT_LIMITS.pixels) throw new Error('Animation exceeds the 240000 run-pixel limit.');
       for (let i = 0; i < pixels.length; i++) frame[y * width + x + i] = getColor(pixels[i]);
     }
     return frame;

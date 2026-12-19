@@ -50,6 +50,7 @@ const storyEditor = (() => {
     }
     const plan = storyPlan(options);
     plan.format = d.format;
+    plan.delivery = d.delivery;
     const effects = ['anticipate','ease','react','secondary','weather','stretch','shake','slow','freeze'];
     const camera = [d.camera, ...(modifiers[d.camera] || []).map(key => d[key])].join(' ');
     plan.notes = [
@@ -94,7 +95,7 @@ const storyEditor = (() => {
     const invalidColors = colors.length > plan.cap || colors.some(color => !/^#[0-9a-f]{6}$/i.test(color));
     if (invalidCap) plan.error = 'Choose 1–12 whole colors.';
     else if (invalidColors) plan.error = 'Use at most ' + plan.cap + ' colors like #FF8800 separated by spaces.';
-    overridden ||= ['cap','colors','entry','background','wrap','format'].some(key => d[key] !== defaults[key]);
+    overridden ||= ['cap','colors','entry','background','wrap','format','delivery'].some(key => d[key] !== defaults[key]);
     plan.notes.push('Use up to ' + plan.cap + ' colors.' + (colors.length ? ' Prefer ' + colors.join(' ') : ''),
       d.background + ' scenery. Redraw changing pixels in every frame.',
       'Character: ' + d.entry + '. After a full exit remain off-screen until the next intended entrance. Scenery: ' + d.wrap + '.');
