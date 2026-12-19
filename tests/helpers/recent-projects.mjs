@@ -5,7 +5,8 @@ export async function projectAction(page, action) {
     const details = dialog.locator('#project-backups');
     if (await details.getAttribute('open') === null) await details.locator('summary').click();
   } else if (action === 'delete') {
-    await dialog.getByText('Manage storage', { exact: true }).click();
+    const summary = dialog.getByText('Manage storage', { exact: true });
+    if (await summary.locator('..').getAttribute('open') === null) await summary.click();
   }
   await dialog.locator('[data-project-action="' + action + '"]').click();
 }
