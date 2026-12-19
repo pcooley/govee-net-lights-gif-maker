@@ -30,8 +30,8 @@ for (const [model, width, height] of [['H6811',40,12], ['H6810',20,12], ['H70B8'
       } else {
         expect(prompt).toContain('do not add beats or override holds');
         expect(schema.properties.frameCount.const).toBe(count);
-        expect(schema.$defs.run.prefixItems[0].maximum).toBe(width-1);
-        expect(schema.$defs.run.prefixItems[1].maximum).toBe(height-1);
+        expect(schema.properties.background.items.prefixItems[0].maximum).toBe(width-1);
+        expect(schema.properties.background.items.prefixItems[1].maximum).toBe(height-1);
       }
     }
     expect(cases[2].prompt).toContain('Personality: Natural');

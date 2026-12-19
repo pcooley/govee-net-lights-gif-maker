@@ -140,3 +140,14 @@ test('automatic dispatch and lossless current writer preserve old and edited tim
   const still=normalize(context.writeAnimationArt([pixels[0]],40,12));assert.equal(still.version,1);assert.deepEqual(load(still),[pixels[0]]);
   assert.throws(()=>context.writeAnimationArt([Array.from({length:480},(_,i)=>i)],40,12),/project JSON/);
 });
+
+test('canonical examples and public schemas stay aligned with the released reader',()=>{
+  const schema=JSON.parse(fs.readFileSync(new URL('../dist/schemas/animation-v2.schema.json',import.meta.url)));
+  assert.deepEqual(schema,normalize(context.compactArtSchema()));
+  for(const fixture of cases) {
+    const current=JSON.parse(fs.readFileSync(new URL('../docs/fixtures/compact-current/'+fixture.name+'.json',import.meta.url)));
+    assert.equal(current.format,'netlight-studio-animation');assert.deepEqual(load(current),load(fixture.art));
+  }
+  const sample=load({palette:{},background:[],frames:[[],[]]});
+  assert.deepEqual(load(normalize(context.writeAnimationArt(sample,40,12))),sample);
+});
