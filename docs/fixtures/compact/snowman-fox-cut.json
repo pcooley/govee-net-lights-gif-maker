@@ -1,0 +1,76 @@
+{
+  "version": 2,
+  "palette": {
+    "A": "#FFFFFF",
+    "B": "#F13B2A",
+    "C": "#77CCFF",
+    "D": "#FFB34D"
+  },
+  "frameCount": 90,
+  "background": [],
+  "sprites": {
+    "snowman": [
+      ".AA.",
+      "AAAA",
+      ".AA.",
+      "AAAA"
+    ],
+    "wave": [
+      ".AAA",
+      "AAAA",
+      ".AA.",
+      "AAAA"
+    ],
+    "fox": [
+      "D.D.",
+      "DDDD",
+      ".DD.",
+      "D..D"
+    ]
+  },
+  "tracks": [
+    {
+      "from": 1,
+      "to": 90,
+      "keys": [
+        [
+          1,
+          8,
+          6,
+          "snowman"
+        ],
+        [
+          46,
+          8,
+          6,
+          "wave"
+        ]
+      ]
+    },
+    {
+      "from": 46,
+      "to": 90,
+      "keys": [
+        [
+          46,
+          40,
+          7,
+          "fox"
+        ],
+        [
+          67,
+          14,
+          7,
+          "fox"
+        ],
+        [
+          90,
+          -4,
+          7,
+          "fox"
+        ]
+      ],
+      "interpolation": "linear"
+    }
+  ]
+}

@@ -50,6 +50,7 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
     frameRate = plan.rate;
   }
   const animated = frameCount > 1;
+  const compact = animated && plan?.format === 'compact';
   const directions = animated ? [
     'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED display. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
     'Draw horizontal runs as [x,y,"pixels"], measured from the top-left at (0,0). For example, [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
@@ -76,8 +77,27 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
     );
   }
 
+  if (compact) {
+    // Replace literal-frame instructions rather than mixing two contracts.
+    directions.splice(1, 1);
+    const redraw = directions.findIndex(line => line.startsWith('Only pixels identical'));
+    if (redraw >= 0) directions[redraw] = 'Only pixels identical throughout the story belong in background. Use sprites and tracks for everything that changes. Clip characters; wrap only looping scenery.';
+    for (let i = 0; i < directions.length; i++) directions[i] = directions[i].replace('Redraw changing pixels in every frame.', 'Describe changing pixels with sprite tracks.');
+    directions.push(
+      'Use animation interchange version 2. Define rectangular sprite rows once, then reuse them in tracks. Do not enumerate frames or add a frames field.',
+      'background contains static [x,y,"pixels"] runs. Sprite dots are transparent by default; transparent:false makes dots erase to off. Later tracks paint over earlier tracks. Each frame starts fresh from background.',
+      'Track from/to are 1-based inclusive active frames. keys are [frame,x,y,"spriteName"], strictly increasing, starting at from. Coordinates are integer top-left positions and may be off-screen; the renderer clips automatically.',
+      'interpolation defaults to step: hold each key until the next. linear interpolates x/y with Math.round (half toward positive infinity). Sprite poses always switch exactly at key frames. After the final key, hold until to. Missing active ranges show no object.',
+      'Optional period repeats only that track’s key sequence, resetting every period frames from from; keys must fit the first period. Choose a seamless final-to-first movement yourself. No implicit extra endpoint frame.',
+      'Optional mirror flips horizontally before turn (0,90,180,270 degrees clockwise). The transformed bounding box starts at x,y. Use separately drawn poses for other angles or zoom; no executable expressions.',
+      'Optional groups define shared motion keys [frame,x,y] starting at frame 1; a track group names one group. Offsets add to track positions. Optional camera uses the same motion keys and subtracts its position from all sprites, not background. Use independently moving groups for parallax.',
+      'wrap defaults to none; x, y or both wraps only the chosen axes using display dimensions. Keep characters clipped unless specifically requested otherwise.',
+      'Limits: 256 KiB input, 64 sprites, each at most 96 by 96, 16384 total sprite pixels, 128 tracks, 16 groups, 120 keys per motion, coordinates -4096 to 4096, 2000000 total rendering pixel visits. Keep the scene well below these limits.'
+    );
+  }
+
   return [
-    linkBase ? animationLinkInstructions(linkBase, frameCount, frameRate) :
+    linkBase && !compact ? animationLinkInstructions(linkBase, frameCount, frameRate) :
     'Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after the block. Inside, use double-quoted JSON strings and include every required entry.',
     ...directions,
     'Think of the ' + gridLabel() + ' grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
@@ -86,11 +106,13 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
       ? 'Within the requested scene and motion settings, choose expressive actions such as cheerfully waving, gently bobbing, softly glowing, or playfully bouncing only when they fit. Use one readable action at a time. These examples are optional and do not add beats or override holds, camera choices, timing, or the user’s idea.'
       : 'Choose an expressive pose, cozy colors, or a softly glowing accent when it fits the user’s idea. Show the feeling through a bold pose and clear shapes that read in one still image.',
     plan ? 'Follow the chosen personality and motion settings. Keep each beat readable.' : 'Give people one easy-to-spot reason to smile, such as a cheerful pose, a cozy glow, or a small playful surprise that fits the scene. Follow any mood the user requests.',
-    'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
+    compact
+      ? 'Use only dots and letters A–L as pixels. Background dots turn LEDs off. Sprite dots are transparent unless their track sets transparent:false, which erases to off. Define every used letter in "palette" with a six-digit #RRGGBB color.'
+      : 'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
     'The JSON object must match this schema. Do not include comments, trailing commas, or placeholders.',
-    JSON.stringify(promptArtSchema(frameCount, plan?.cap), null, 2),
+    JSON.stringify(compact ? compactArtSchema(frameCount, WIDTH, HEIGHT, plan?.cap) : promptArtSchema(frameCount, plan?.cap), null, 2),
     'Before sending, parse the exact contents of the code block and check it against the schema if you can run a validator. Otherwise check each required field and count manually. Fix any failures and recheck the final block.',
-    animated
+    compact ? 'Check frameCount, rectangular sprite rows, palette references, increasing key frames and active ranges. Frame references start at 1. Check clipping, full exits, scene boundaries, total duration and the last-to-first transition. Return every required field.' : animated
       ? 'Count the actual frame arrays and verify every [x,y,"pixels"] has three values. For every run, verify x + pixels.length ≤ ' + WIDTH + '. Fill in every frame explicitly, even when a pose repeats. For a long animation, move shared pixels into the background and use fewer runs rather than omitting frames.'
       : 'Count all ' + HEIGHT + ' rows and verify that each contains exactly ' + WIDTH + ' pixels.',
     'Check that every pixel letter exists in the palette and that pixel strings contain no whitespace. Resolve any placeholders and confirm the JSON closes with all brackets and braces balanced.',
@@ -131,6 +153,11 @@ function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
   const fenced = findFencedJson(trimmed);
   const cleaned = fenced?.standalone ? fenced.payload : trimmed;
   const art = JSON.parse(cleaned);
+  if (art && Object.hasOwn(art, 'version')) {
+    if (art.version !== 2) throw new Error('Unsupported animation version. Use compact version 2 or the original unversioned palette/background/frames format.');
+    if (new TextEncoder().encode(cleaned).length > COMPACT_LIMITS.bytes) throw new Error('Compact v2 $: input exceeds 256 KiB.');
+    return renderCompactArt(art, width, height);
+  }
   if (!art?.palette || Array.isArray(art.palette) || typeof art.palette !== 'object') {
     throw new Error('Pixel data must include a color palette.');
   }
