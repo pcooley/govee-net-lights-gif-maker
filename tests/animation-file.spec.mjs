@@ -41,7 +41,9 @@ test('file and paste share compact pixels, preview before applying, append, undo
 
 test('120-frame files use the selected model, show settings and export all native GIF frames',async({page})=>{
  for(const [model,w,h] of [['H6810',20,12],['H6811',40,12],['H70B8',32,48]]){
-  await page.locator('#net-model').selectOption(model);await ready(page);
+  await page.locator('#net-model').selectOption(model);
+  await expect.poll(()=>page.evaluate(()=>({model:modelId,switching}))).toEqual({model,switching:false});
+  await ready(page);
   const art={palette:{A:'#FFFFFF'},background:[],frames:Array.from({length:120},(_,i)=>[[i%w,Math.floor(i/w),'A']])};
   const previous=await page.evaluate(()=>frames);
   await choose(page,art,'drawing.dat','application/octet-stream');
@@ -109,7 +111,9 @@ test('typing or switching models cancels a slow file read without overwriting th
  await choose(page,simple);await expect(page.locator('#animation-file-status')).toContainText('Reading');
  await page.getByLabel('AI response JSON',{exact:true}).fill('my newer draft');await page.evaluate(()=>window.finishAnimationRead());
  await expect(page.locator('#art-data')).toHaveValue('my newer draft');await expect(page.locator('#apply-prompt-step')).toBeHidden();
- await choose(page,simple);await page.locator('#net-model').selectOption('H6810');await ready(page);
+ await choose(page,simple);await page.locator('#net-model').selectOption('H6810');
+ await expect.poll(()=>page.evaluate(()=>({model:modelId,switching}))).toEqual({model:'H6810',switching:false});
+ await ready(page);
  await page.evaluate(()=>window.finishAnimationRead());await expect(page.locator('#art-data')).not.toHaveValue(JSON.stringify(simple));
  await expect(page.locator('#apply-prompt-step')).toBeHidden();
 });
