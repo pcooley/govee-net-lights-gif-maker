@@ -51,6 +51,6 @@ test('the decoder stays pinned and outside the browser payload', async () => {
   expect(pkg.dependencies?.['gifuct-js']).toBeUndefined();
   const files = await readdir(new URL('dist/', root), { recursive: true });
   for (const file of files.filter(file => /\.(?:html|js|mjs)$/.test(file))) {
-    expect(await readFile(new URL('dist/' + file, root), 'utf8'), file).not.toContain('gifuct-js');
+    expect(await readFile(new URL('dist/' + file, root), 'utf8'), file).not.toMatch(/gifuct-js|js-binary-schema-parser/);
   }
 });
