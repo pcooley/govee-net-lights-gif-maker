@@ -23,8 +23,9 @@ for(const fixture of cases){
   const shared=grids[0].map((p,i)=>grids.every(g=>g[i]===p)?p:'.');
   const runs=grid=>Array.from({length:12},(_,y)=>[...grid.slice(y*40,(y+1)*40).join('').matchAll(/[^.]+/g)].map(m=>[m.index,y,m[0]])).flat();
   const expanded={palette:literal.palette,background:runs(shared),frames:grids.map(g=>runs(g.map((p,i)=>shared[i]!=='.'?'.':p)))};
+  fixture.art={format:'netlight-studio-animation',...fixture.art};
   const plan={total:fixture.art.frameCount,rate:6,cap:12,segments:[{first:1,last:fixture.art.frameCount,count:fixture.art.frameCount,label:'Scene 1'}],notes:[]};
-  const prompt=format=>c.chatArtPrompt(fixture.name,plan.total,6,'',{...plan,format});
+  const prompt=format=>c.chatArtPrompt(fixture.name,plan.total,6,'',{...plan,format},format==='literal'?1:2);
   results.push({fixture:fixture.name,frames:plan.total,v1Bytes:Buffer.byteLength(JSON.stringify(expanded)),v2Bytes:Buffer.byteLength(JSON.stringify(fixture.art)),v1ResponseTokens:tokens(expanded),v2ResponseTokens:tokens(fixture.art),v1TotalTokens:tokens(prompt('literal'))+tokens(expanded),v2TotalTokens:tokens(prompt('compact'))+tokens(fixture.art)});
 }
 console.log(JSON.stringify({tokenizer:'o200k_base',samples:results.length,results},null,2));

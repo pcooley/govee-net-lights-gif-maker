@@ -1,8 +1,9 @@
 # Compact animation interchange v2
 
-This opt-in format describes reusable art and motion. It is not the saved-project
-format. Unversioned v1 animations and still images remain supported. The default
-AI prompt remains v1 until live generation evaluation supports changing it.
+This format describes reusable art and motion, separately from saved-project storage.
+New animation prompts automatically use the latest supported writer. Users never
+choose versions. Unversioned v1 animations, named v1, and version-only preview v2
+remain supported by automatic dispatch. Still-image prompts keep their row contract.
 
 The executable schema builder is `compactArtSchema` in `dist/compact-art.js`.
 `compact-animation-v2.schema.json` is its 120-frame H6811 instance; generated
@@ -21,7 +22,7 @@ language is needed.
 
 ## Contract
 
-Required fields are `version: 2`, `palette`, `frameCount`, `background`, `sprites`,
+Required fields are `format: "netlight-studio-animation"`, `version: 2`, `palette`, `frameCount`, `background`, `sprites`,
 and `tracks`. Optional fields are `groups` and `camera`. Unknown fields and
 versions are errors. Palette keys are A–L, each a six-digit #RRGGBB color.
 The active display determines dimensions and the existing import flow determines
@@ -118,5 +119,30 @@ truncation, repair attempts, and visual readability. Use at least the five fixtu
 ideas and retain raw results. The proposed target is ≥30% lower median response
 tokens on repetitive motion without observed validity or visual regression.
 Synthetic data can establish exact rendering and encoding savings, but cannot
-establish AI validity or visual quality. Keep this feature opt-in until that
-evidence exists.
+establish AI validity or visual quality. These measurements remain a follow-up evaluation; the automatic default is enabled
+per the amended product requirement, not based on measured live-provider quality.
+
+## Version dispatch and compatibility
+
+The public schemas are `/schemas/animation-v1.schema.json` and
+`/schemas/animation-v2.schema.json`. Canonical examples are in
+`docs/fixtures/compact-current/`; original preview examples remain frozen. Published version paths
+and rendering semantics are immutable; incompatible future contracts require a
+new numeric version and a new adapter. The preview schema snapshot is retained
+in `compact-animation-v2-preview.schema.json`; its version-only files still load.
+Unknown explicit families or versions fail before changing a project. Project
+backups are directed to the existing project importer. Application releases,
+project codecs, and share-link transport versions are independent of animation versions.
+
+Animation JSON export always uses the edited RGB timeline as its authority. It
+tries the current sprite writer, falling back automatically to named literal v1
+when sprite budgets cannot preserve the timeline. Still images use named v1.
+The optional “Animation JSON for older apps” action writes unversioned legacy
+JSON. More than 12 colors require project JSON; exports never silently quantize.
+Imported source JSON is retained in the saved response, but never rerendered over
+subsequent edits. Saved-project encoding does not change.
+
+Legacy input accepts up to 4 MB UTF-8, 65536 runs, 1000000 run pixels and 240000
+expanded pixels. Compact input retains its 256 KiB and renderer budgets. Existing
+share links retain their 4096-character/256 KiB transport caps and legacy
+16384-run/240000-run-pixel caps; embedded animation headers use the same dispatcher.

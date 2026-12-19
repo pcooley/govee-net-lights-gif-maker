@@ -121,25 +121,54 @@ test('literal v1 and still-image import remain unchanged; compact prompts use on
   assert(p.includes('"version"'));assert(p.includes('"const": 2'));assert(p.includes('"maxProperties": 3'));assert(!p.includes('Fill in every frame explicitly'));assert(!p.includes('Redraw changing pixels in every frame'));assert(!p.includes('"frames":'));
   assert(p.includes('Frames 1–20'));assert(p.includes('4 frames per second'));
   assert(p.includes('Sprite dots are transparent unless'));assert(!p.includes('A dot turns an LED off.'));
-  const literal=context.chatArtPrompt('Snow',20,4,'',{...plan,format:'literal'});assert(literal.includes('Fill in every frame explicitly'));assert(literal.includes('"frames":'));
+  const literal=context.chatArtPrompt('Snow',20,4,'',{...plan,format:'literal'},1);assert(literal.includes('Fill in every frame explicitly'));assert(literal.includes('"frames":'));
   const still=context.chatArtPrompt('Snow',1,4,'',plan);assert(!still.includes('"version"'));assert(still.includes('"rows"'));
 });
 
-test('animation file and paste share limits and distinguish backups and settings envelopes',()=>{
-  assert.throws(()=>load({format:'netlight-studio-project',version:2,model:'H6811',project:{}}),/Recent projects → Import project JSON/);
-  assert.throws(()=>load({model:'H6811',animation:{},fps:6,frameCount:2}),/Import only its animation object/);
-  assert.throws(()=>context.loadPromptArt(' '.repeat(262145)),/256 KiB/);
-  assert.throws(()=>load({palette:{A:'#FFFFFF'},background:[],frames:[Array.from({length:16385},()=>[0,0,'A']),[]]}),/16384 pixel-run/);
-  assert.throws(()=>load({palette:{},background:[],frames:Array.from({length:120},()=>[])},96,96),/expanded pixel/);
+test('automatic dispatch and lossless current writer preserve old and edited timelines',()=>{
+  const legacy={palette:{A:'#FFFFFF'},background:[],frames:[[[1,1,'A']],[],[[2,1,'A']]]};
+  const pixels=load(legacy);
+  for(const art of [legacy,{format:'netlight-studio-animation',version:1,...legacy}]) assert.deepEqual(load(art),pixels);
+  const written=normalize(context.writeAnimationArt(pixels,40,12));
+  assert.equal(written.format,'netlight-studio-animation');assert.equal(written.version,2);assert.deepEqual(load(written),pixels);
+  const older=normalize(context.writeAnimationArt(pixels,40,12,true));assert(!('version' in older));assert.deepEqual(load(older),pixels);
+  for(const header of [{format:'other',version:2},{format:'netlight-studio-animation'},{version:'2'},{version:99},{version:1}]) assert.throws(()=>load({...legacy,...header}));
+  const edited=pixels.map(f=>f.slice());edited[0][100]=0xFF0000;
+  assert.deepEqual(load(normalize(context.writeAnimationArt(edited,40,12))),edited);
+  const dense=Array.from({length:120},(_,i)=>Array.from({length:480},(_,j)=>(j+i)%121===0?0xFFFFFF:0));
+  assert.deepEqual(load(normalize(context.writeAnimationArt(dense,40,12))),dense);
+  const still=normalize(context.writeAnimationArt([pixels[0]],40,12));assert.equal(still.version,1);assert.deepEqual(load(still),[pixels[0]]);
+  assert.throws(()=>context.writeAnimationArt([Array.from({length:480},(_,i)=>i)],40,12),/project JSON/);
 });
 
-test('optional file prompts request a real download with complete JSON fallback',()=>{
-  const plan={total:20,rate:4,cap:12,delivery:'file',segments:[],notes:[]};
-  for(const format of ['literal','compact']){
-    const text=context.chatArtPrompt('Snow',20,4,'https://example.com/',{...plan,format});
-    assert(text.startsWith('If your chat can create downloadable files'));
-    assert(text.includes('animation.json'));assert(text.includes('If file creation is unavailable'));
-    assert(!text.includes('import gzip'));assert(!text.includes('Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after'));
-    assert.equal(text.includes('Fill in every frame explicitly'),format==='literal');
+test('canonical examples and public schemas stay aligned with the released reader',()=>{
+  const schema=JSON.parse(fs.readFileSync(new URL('../dist/schemas/animation-v2.schema.json',import.meta.url)));
+  assert.deepEqual(schema,normalize(context.compactArtSchema()));
+  for(const fixture of cases) {
+    const current=JSON.parse(fs.readFileSync(new URL('../docs/fixtures/compact-current/'+fixture.name+'.json',import.meta.url)));
+    assert.equal(current.format,'netlight-studio-animation');assert.deepEqual(load(current),load(fixture.art));
   }
+  const sample=load({palette:{},background:[],frames:[[],[]]});
+  assert.deepEqual(load(normalize(context.writeAnimationArt(sample,40,12))),sample);
+});
+
+test('legacy size allowances preserve large historical files with explicit boundaries',()=>{
+  const art={palette:{A:'#FFFFFF'},background:[],frames:[[],[]]};
+  const json=JSON.stringify(art);
+  assert.equal(context.loadPromptArt(json+' '.repeat(4000000-json.length)).length,2);
+  assert.throws(()=>context.loadPromptArt(json+' '.repeat(4000001-json.length)),/4 MB/);
+  art.frames[0]=Array(65536).fill([0,0,'A']);assert.equal(load(art)[0][0],0xFFFFFF);
+  art.frames[0].push([0,0,'A']);assert.throws(()=>load(art),/65536-run/);
+  art.frames[0]=Array(25000).fill([0,0,'A'.repeat(40)]);assert.equal(load(art)[0][0],0xFFFFFF);
+  art.frames[0].push([0,0,'A']);assert.throws(()=>load(art),/1000000 run-pixel/);
+  art.frames=Array.from({length:26},()=>[]);assert.equal(load(art,96,96).length,26);
+  art.frames.push([]);assert.throws(()=>load(art,96,96),/expanded pixel/);
+});
+
+test('file delivery preserves automatic current format with a complete JSON fallback',()=>{
+  const plan={total:20,rate:4,delivery:'file',segments:[],notes:[]};
+  const text=context.chatArtPrompt('Snow',20,4,'https://example.com/',plan);
+  assert(text.startsWith('If your chat can create downloadable files'));assert(text.includes('netlight-studio-animation'));
+  assert(!text.includes('import gzip'));assert(!text.includes('Fill in every frame explicitly'));
+  assert.throws(()=>load({model:'H6811',animation:{}}),/Import only its animation object/);
 });

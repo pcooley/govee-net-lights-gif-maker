@@ -46,7 +46,7 @@ test('keeps the support link in the title bar on desktop and mobile', async ({ p
   const header = page.getByRole('banner');
   const support = header.getByRole('link', { name: label });
   const brand = header.locator('.brand');
-  const model = header.getByLabel('Net light model');
+  const model = header.getByLabel('Your Govee lights');
   const exportButton = page.locator('.editor').getByRole('button', { name: 'Export GIF' });
   await expect(page.getByRole('link', { name: label })).toHaveCount(1);
 

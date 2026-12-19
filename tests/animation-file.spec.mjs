@@ -74,8 +74,8 @@ test('bad files, backups, unknown formats and rendering limits keep the timeline
   expect(await page.evaluate(()=>frames)).toEqual(original);await expect(page.locator('#art-data')).toHaveValue('existing draft');await expect(page.locator('#apply-prompt-step')).toBeHidden();
  }
  await choose(page,'');await expect(page.locator('#animation-file-status')).toContainText('empty');
- await page.locator('#animation-file').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.alloc(262145,32)});
- await expect(page.locator('#animation-file-status')).toContainText('256 KiB');expect(await page.evaluate(()=>frames)).toEqual(original);
+ await page.locator('#animation-file').setInputFiles({name:'large.json',mimeType:'application/json',buffer:Buffer.alloc(4000001,32)});
+ await expect(page.locator('#animation-file-status')).toContainText('4 MB');expect(await page.evaluate(()=>frames)).toEqual(original);
  await choose(page,simple);await expect(page.locator('#apply-prompt-step')).toBeVisible();
  await page.locator('#animation-file').setInputFiles([]);await expect(page.locator('#apply-prompt-step')).toBeVisible();
 });
@@ -101,7 +101,7 @@ test('keyboard file selection works at mobile width and file-delivery prompts ke
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.getByLabel('What should appear and how should it move?',{exact:true}).fill('A waving snowman');
  await page.locator('#advanced > summary').click();await page.locator('#technical > summary').click();
- await page.getByLabel('AI reply delivery').selectOption('file');await page.getByLabel('AI response format').selectOption('compact');
+ await page.getByLabel('AI reply delivery').selectOption('file');
  await page.getByRole('button',{name:'Copy AI prompt',exact:true}).click();
  const prompt=await page.locator('#built-prompt').inputValue();expect(prompt).toContain('create animation.json');expect(prompt).toContain('If file creation is unavailable');expect(prompt).not.toContain('Fill in every frame explicitly');
  await ready(page);await page.reload();await ready(page);

@@ -4,35 +4,37 @@
 const COMPACT_LIMITS = Object.freeze({ bytes: 262144, sprites: 64, spritePixels: 16384,
   side: 96, tracks: 128, groups: 16, keys: 120, frames: 120, work: 2000000, pixels: 240000 });
 
-function compactArtSchema(frameCount, width, height, cap = 12) {
+function compactArtSchema(frameCount, width = 96, height = 96, cap = 12) {
+  const maximum = frameCount ?? 120;
   const integer = (minimum, maximum) => ({ type: 'integer', minimum, maximum });
   const array = (items, maxItems, minItems = 0) => ({ type: 'array', items, minItems, maxItems });
   const object = (properties, required = Object.keys(properties)) => ({ type: 'object', additionalProperties: false, properties, required });
   const tuple = prefixItems => ({ type: 'array', prefixItems, items: false, minItems: prefixItems.length, maxItems: prefixItems.length });
   const name = { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])' };
-  const position = tuple([integer(1, frameCount), integer(-4096, 4096), integer(-4096, 4096)]);
+  const position = tuple([integer(1, maximum), integer(-4096, 4096), integer(-4096, 4096)]);
   const motion = object({ keys: array(position, 120, 1), interpolation: { enum: ['step', 'linear'] } }, ['keys']);
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     ...object({
+      format: { const: 'netlight-studio-animation' },
       version: { const: 2 },
       palette: { type: 'object', maxProperties: cap, propertyNames: { minLength: 1, maxLength: 1, pattern: '^[A-L]$' },
         additionalProperties: { type: 'string', minLength: 7, maxLength: 7, pattern: '^#[0-9A-Fa-f]{6}$' } },
-      frameCount: { const: frameCount },
+      frameCount: frameCount === undefined ? integer(2, 120) : { const: frameCount },
       background: array(tuple([integer(0, width - 1), integer(0, height - 1),
         { type: 'string', minLength: 1, maxLength: width, pattern: '^[.A-L]+$(?![\\s\\S])' }]), 16384),
       sprites: { type: 'object', maxProperties: 64, propertyNames: name,
         additionalProperties: array({ type: 'string', minLength: 1, maxLength: 96, pattern: '^[.A-L]+$(?![\\s\\S])' }, 96, 1) },
       tracks: array(object({
-        from: integer(1, frameCount), to: integer(1, frameCount),
+        from: integer(1, maximum), to: integer(1, maximum),
         keys: array(tuple([...position.prefixItems, name]), 120, 1),
         interpolation: { enum: ['step', 'linear'] }, transparent: { type: 'boolean' },
         wrap: { enum: ['none', 'x', 'y', 'both'] }, group: name,
-        mirror: { type: 'boolean' }, turn: { enum: [0, 90, 180, 270] }, period: integer(1, frameCount)
+        mirror: { type: 'boolean' }, turn: { enum: [0, 90, 180, 270] }, period: integer(1, maximum)
       }, ['from', 'to', 'keys']), 128),
       groups: { type: 'object', maxProperties: 16, propertyNames: name, additionalProperties: motion },
       camera: motion
-    }, ['version', 'palette', 'frameCount', 'background', 'sprites', 'tracks'])
+    }, ['format', 'version', 'palette', 'frameCount', 'background', 'sprites', 'tracks'])
   };
 }
 
@@ -55,7 +57,8 @@ function renderCompactArt(art, width, height) {
     if (!plain(value) || Object.keys(value).length > max) fail(path, 'expected at most ' + max + ' named entries.');
     for (const key of Object.keys(value)) if (!name.test(key)) fail(path, 'names must start with a letter and use at most 32 letters, digits, underscores or hyphens.');
   }
-  object(art, '$', ['version', 'palette', 'frameCount', 'background', 'sprites', 'tracks'], ['groups', 'camera']);
+  object(art, '$', ['version', 'palette', 'frameCount', 'background', 'sprites', 'tracks'], ['format', 'groups', 'camera']);
+  if (art.format !== undefined && art.format !== 'netlight-studio-animation') fail('format', 'unsupported document family.');
   if (art.version !== 2) fail('version', 'only version 2 is supported.');
   integer(width, 'width', 1, 96);
   integer(height, 'height', 1, 96);

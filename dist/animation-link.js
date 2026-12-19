@@ -40,23 +40,23 @@ async function decodeAnimationLink(hash) {
   const { model, fps, frameCount, animation } = data;
   if (Object.keys(data).length !== 4 || !lightModels.has(model) ||
       ![2, 4, 6, 8, 10, 12, 15, 20].includes(fps) ||
-      !Array.isArray(animation?.frames) || animation.frames.length !== frameCount ||
-      !Array.isArray(animation.background) || frameCount < 2 || frameCount > LIMIT ||
-      Object.keys(animation).length !== 3 || Object.keys(animation.palette).length > 12) {
-    throw Error('Invalid settings');
-  }
-  let runs = 0;
-  let pixels = 0;
-  for (const group of [animation.background, ...animation.frames]) {
-    if (!Array.isArray(group)) throw Error('Invalid frame');
-    for (const run of group) {
-      runs++;
-      pixels += run[2].length;
-      if (runs > 16384 || pixels > 240000) throw Error('Animation too large');
+      !Number.isInteger(frameCount) || frameCount < 2 || frameCount > LIMIT) throw Error('Invalid settings');
+  const version = identifyAnimationVersion(animation);
+  if (version === 1) {
+    if (!Array.isArray(animation.frames) || animation.frames.length !== frameCount || !Array.isArray(animation.background)) throw Error('Invalid frame');
+    let runs = 0, pixels = 0;
+    for (const group of [animation.background, ...animation.frames]) {
+      if (!Array.isArray(group)) throw Error('Invalid frame');
+      for (const run of group) {
+        if (!Array.isArray(run) || run.length !== 3 || typeof run[2] !== 'string') throw Error('Invalid run');
+        if (++runs > 16384 || (pixels += run[2].length) > 240000) throw Error('Animation too large');
+      }
     }
   }
   const { width, height } = lightModels.get(model);
-  return { model, fps, width, height, frames: loadPromptArt(JSON.stringify(animation), width, height) };
+  const frames = loadPromptArt(JSON.stringify(animation), width, height);
+  if (frames.length !== frameCount) throw Error('Invalid frame count');
+  return { model, fps, width, height, frames, response: JSON.stringify(animation) };
 }
 
 function setupAnimationLinks() {
@@ -114,8 +114,9 @@ function setupAnimationLinks() {
       index = 0;
       drawFrame();
       preview.hidden = playButton.hidden = saveButton.hidden = false;
-    } catch {
+    } catch (error) {
       if (request !== generation) return;
+      if (error.message.startsWith('Unsupported animation')) { details.textContent = error.message; return; }
       details.textContent = 'Could not open this animation. Close this preview and paste the JSON into Create with AI.';
     }
   }
@@ -126,11 +127,11 @@ function setupAnimationLinks() {
     playButton.textContent = 'Pause';
   };
   saveButton.onclick = async () => {
-    const { frames, fps, model } = linked;
+    const { frames, fps, model, response } = linked;
     const id = createProjectId();
     const project = {
       id, frames, fps, selected: 0, mode: 'draw', draft: Object.fromEntries(defaultDraft),
-      frameNames: frames.map(() => 'ChatGPT animation'), response: ''
+      frameNames: frames.map(() => 'ChatGPT animation'), response
     };
     const entry = {
       id, model, edited: Date.now(), filename: 'chatgpt-' + model + '-' + id.slice(0, 6) + '.gif',

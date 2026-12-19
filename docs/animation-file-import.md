@@ -15,7 +15,7 @@ filename. Unicode names are supported and displayed as text. There is no code
 execution. JSON must be complete; surrounding standalone JSON fences accepted by
 the existing paste parser remain supported.
 
-Both pasted input and files are limited to 256 KiB of UTF-8 input. File byte size
+Pasted input and files share a 4 MB outer UTF-8 input limit; compact payloads additionally retain their 256 KiB renderer limit. File byte size
 is checked before reading; decoded text is checked again by the shared parser.
 V1 animation limits match the existing link safety limits: at most 16,384 runs,
 240,000 run pixels and 240,000 expanded display pixels. Compact data also uses
@@ -53,7 +53,7 @@ Under **Advanced story settings → Technical settings → AI reply delivery**, 
 **JSON file (if supported)**. The prompt asks for `animation.json` and a real
 file-download link. If the chat cannot create files, it asks for the complete
 fenced JSON instead. It never asks the model to invent a download URL. This works
-with either standard or compact response format and preserves the same story
+with the automatically selected current animation format and preserves the same story
 plan, frame count, FPS, dimensions and palette constraints. Still-image prompts
 retain their existing copyable-JSON behavior. No external chat is launched.
 

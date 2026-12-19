@@ -48,7 +48,7 @@ The editor exports native-size GIFs for the following profiles. Physical playbac
 
 ### Browser projects and backups
 
-Recent projects belong to this browser profile and site. Use **Download project JSON** to back up a project or move it to another browser. Choose **Download legacy JSON (v1)** for older Studio versions. The import menu accepts both versions. Project files include drafts and pasted AI responses, so review them before sharing.
+Recent projects belong to this browser profile and site. Use **Download project JSON** to back up a project or move it to another browser. Choose **Download project for older apps** for older Studio versions. The import menu accepts both versions. Project files include drafts and pasted AI responses, so review them before sharing.
 
 Studio saves projects individually in IndexedDB and estimates their combined size in the footer, including draft text but excluding database overhead and old backups. The 50 MB reminder never deletes projects. **Request persistent storage** asks the browser to protect site data from automatic eviction. It cannot protect against clearing site data or losing the device. If saving fails, download the current project before leaving.
 
@@ -64,11 +64,11 @@ The inspiration model decision and failed-call allowance handling are recorded i
 
 ### Experimental compact AI animations
 
-Under **Advanced story settings → Technical settings → AI response format**, choose
-**Compact · Reusable drawings (experimental)** to request animation interchange
-v2. Sprites and motion tracks expand into the same editable timeline as ordinary
-JSON. Standard explicit frames remain the default, and both formats can be pasted
-into **AI response JSON**. Saved project versions are independent. See the
+Animation prompts automatically use the current compact sprite format. Existing
+literal animations and preview compact files still import without choosing a
+version. Under export options, **Download animation JSON** preserves the edited
+timeline using the newest lossless supported representation. **Animation JSON
+for older apps** is optional. Project backups remain separate. See the
 [format contract, limits, and examples](docs/compact-animation-v2.md).
 
 ### Import an AI animation file

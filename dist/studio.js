@@ -2,13 +2,12 @@
 
 const LIMIT = 120;
 const modelPicker = document.getElementById('net-model');
-for (const [label, curtain] of [['Net Lights', false], ['Curtain Lights & Lightwall (experimental)', true]]) {
+for (const [label, curtain] of [['Govee', false], ['Govee · Experimental profiles', true]]) {
   const group = document.createElement('optgroup');
   group.label = label;
   for (const [id, profile] of lightModels) {
     if (Boolean(profile.curtain) !== curtain) continue;
-    const name = curtain ? profile.name + ' ' : '';
-    group.append(new Option(name + id + ' · ' + profile.width + ' × ' + profile.height, id));
+    group.append(new Option(lightModelOption(id), id));
   }
   modelPicker.append(group);
 }
@@ -323,7 +322,7 @@ function renderRecentProjects(saved = catalog) {
   actions.append(
     new Option('New project', 'new'),
     new Option('Download project JSON', 'download'),
-    new Option('Download legacy JSON (v1)', 'legacy'),
+    new Option('Download project for older apps', 'legacy'),
     new Option('Import project JSON', 'import')
   );
   if (storageAvailable && navigator.storage?.persist) actions.append(new Option('Request persistent storage', 'persist'));
@@ -1248,7 +1247,7 @@ async function readAnimationFile(files) {
   if (files.length !== 1) return feedback('Choose one animation JSON file at a time.', true);
   const file = files[0];
   if (!file.size) return feedback('This file is empty. Choose a complete animation JSON file.', true);
-  if (file.size > ART_IMPORT_LIMITS.bytes) return feedback('Animation JSON exceeds 256 KiB. Choose a smaller file. Project backups belong in Recent projects → Import project JSON.', true);
+  if (file.size > LEGACY_ART_LIMITS.bytes) return feedback('Animation JSON exceeds 4 MB. Choose a smaller file. Project backups belong in Recent projects → Import project JSON.', true);
   feedback('Reading ' + file.name + '…');
   try {
     const text = await file.text();
@@ -1691,6 +1690,17 @@ exportOptions.addEventListener('keydown', event => {
   exportOptionsToggle.focus();
 });
 
+for (const [id, olderApps] of [['animation-json-export', false], ['animation-legacy-export', true]]) {
+  $(id).addEventListener('click', () => {
+    try {
+      const art = writeAnimationArt(frames, WIDTH, HEIGHT, olderApps);
+      downloadFile(new Blob([JSON.stringify(art)], { type: 'application/json' }), gifFilename().replace(/\.gif$/, '-animation.json'));
+      exportOptions.open = false;
+      announce('Downloaded animation JSON.');
+    } catch (error) { announce(error.message); }
+  });
+}
+
 $('social-export').addEventListener('click', () => {
   exportOptions.open = false;
   exportOptionsToggle.focus();
@@ -1835,6 +1845,8 @@ document.querySelectorAll('[data-street-view]').forEach(button => {
 
 function applyModelLayout(project) {
   $('net-model').value = modelId;
+  $('light-profile').textContent = lightModelSummary(modelId);
+  $('light-canvas').textContent = lightCanvasSummary(modelId);
   $('editor-size').textContent = gridLabel() + ' pixels';
   $('model-compatibility').hidden = !model.curtain;
   $('import-device').textContent = model.name;
