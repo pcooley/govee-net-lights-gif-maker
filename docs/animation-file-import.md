@@ -9,7 +9,7 @@ playing it does not change the timeline.
 ## Accepted data and limits
 
 Accept unversioned v1 animation JSON (`palette`, `background`, `frames`), existing
-v1 still-image JSON, and compact animation interchange v2 from #98. File extension
+v1 still-image JSON, named v1, and compact v2 with either the preview or canonical header from #98. File extension
 and MIME type are chooser hints; valid JSON content is required regardless of
 filename. Unicode names are supported and displayed as text. There is no code
 execution. JSON must be complete; surrounding standalone JSON fences accepted by
@@ -17,8 +17,9 @@ the existing paste parser remain supported.
 
 Pasted input and files share a 4 MB outer UTF-8 input limit; compact payloads additionally retain their 256 KiB renderer limit. File byte size
 is checked before reading; decoded text is checked again by the shared parser.
-V1 animation limits match the existing link safety limits: at most 16,384 runs,
-240,000 run pixels and 240,000 expanded display pixels. Compact data also uses
+Literal animation files accept at most 65,536 runs, 1,000,000 run pixels
+and 240,000 expanded display pixels. Share links retain their separate smaller
+transport limits. Compact data also uses
 its existing sprite/track/work limits. Playback is 2–120 frames, or one supported
 still image. Invalid data, multiple dropped files, empty files, oversized files
 and read errors never change the current timeline. Cancelled selection preserves

@@ -77,6 +77,6 @@ Choose **Create with AI → Choose animation JSON file**, or drop one JSON file
 into that box. Check the response preview and settings, then append or replace.
 Pasted JSON still works. Files use the selected display and the existing speed
 rules; project backups belong in **Recent projects → Import project JSON**.
-The limit is 256 KiB. To ask a capable chat for a downloadable file, choose
+The outer limit is 4 MB; compact animation data retains its 256 KiB limit. To ask a capable chat for a downloadable file, choose
 **Advanced story settings → Technical settings → AI reply delivery → JSON file
 (if supported)**. See [file formats, limits and timing](docs/animation-file-import.md).

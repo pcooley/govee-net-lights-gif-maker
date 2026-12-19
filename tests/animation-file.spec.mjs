@@ -128,3 +128,11 @@ test('response preview speed follows the existing requested-story timing rules',
  await choose(page,simple);await expect(page.locator('#response-timing')).toContainText('2 frames · 4 FPS · 0.5 s');
  await expect(page.locator('#response-timing')).toContainText('Appending keeps the existing 6 FPS');await replace(page);await expect(page.locator('#speed')).toHaveValue('4');
 });
+
+test('all historical and named headers import implicitly from files',async({page})=>{
+ for(const art of [simple,{format:'netlight-studio-animation',version:1,...simple},walking.art,{format:'netlight-studio-animation',...walking.art}]) {
+  await choose(page,art);await replace(page);
+  expect(await page.evaluate(()=>frames)).toEqual(await page.evaluate(a=>loadPromptArt(JSON.stringify(a)),art));
+ }
+ await expect(page.getByLabel('AI response format')).toHaveCount(0);
+});
