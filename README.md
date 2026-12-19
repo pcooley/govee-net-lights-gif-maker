@@ -1,5 +1,7 @@
 # GIF Maker for Govee Net Lights
 
+The test-only GIF decoder decision and independent browser comparison are documented in [GIF decoder maintenance](docs/gif-decoder.md).
+
 Create custom animated GIFs for Govee H6811 (40 × 12) and H6810 (20 × 12) Net Lights and import them into Govee Home’s DIY mode. The model picker also offers experimental Curtain Lights and Lightwall profiles.
 
 ## Get started
