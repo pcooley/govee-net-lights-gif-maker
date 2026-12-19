@@ -82,12 +82,13 @@
 </dialog>
 <main>
   <section class="intro" aria-labelledby="title">
-    <div><h1 id="title">GIF Maker for Govee Net Lights</h1>
+    <div><h1 id="title">GIF Maker for Govee Net Lights</h1></div>
+    <button type="button" id="mode-hints" aria-expanded="true" aria-controls="creation-choices">Hide tips</button>
+    <div class="light-identification">
       <p id="light-profile" role="status"></p>
       <details class="light-help"><summary>Not sure which lights you have?</summary><p id="light-picker-help">Match the product name and size on your box or order. Confirm the code in brackets using the product label or Govee Home device information. Physical sizes are in feet; the animation canvas is in pixels, columns × rows. Sizes can be rounded differently on packaging. Experimental profiles still need hardware verification.</p></details>
       <p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p>
     </div>
-    <button type="button" id="mode-hints" aria-expanded="true" aria-controls="creation-choices">Hide tips</button>
   </section>
   <div id="creation-choices" class="creation-modes actions" role="group" aria-label="How to create">
     <button class="button" id="prompt-mode" aria-label="Create with AI" aria-describedby="prompt-hint" type="button" aria-pressed="true" aria-controls="prompt-workflow"><span>Create with AI</span><small id="prompt-hint">Describe a custom story</small></button>

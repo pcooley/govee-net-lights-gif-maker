@@ -34,6 +34,7 @@ test('full selected-light details stay readable and the header does not cover th
  await picker.selectOption('H70B5');await expect(page.locator('#light-profile')).toContainText('Govee Curtain Lights 2 [H70B5]');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect((await picker.boundingBox()).height).toBeGreaterThanOrEqual(44);
+ expect((await page.locator('#light-profile').boundingBox()).width).toBeGreaterThan(250);
  await expect(page.locator('.header')).toHaveCSS('position','static');
  await page.setViewportSize({width:1280,height:800});await expect(page.locator('.header')).toHaveCSS('position','sticky');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
