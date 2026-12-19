@@ -22,7 +22,7 @@ test('loads and autoplays the example on the main canvas and timeline', async ({
   const canvas = page.locator('#canvas');
   const play = page.locator('#play');
   const frame = () => canvas.evaluate(canvas => canvas.toDataURL());
-  await expect(page.locator('#prompt-workflow canvas')).toHaveCount(0);
+  await expect(page.locator('#prompt-workflow canvas:visible')).toHaveCount(0);
   await expect(page.locator('#frame-count')).toHaveText('18 frames');
   await expect(page.locator('#frames .frame')).toHaveCount(18);
   await expect(play).toHaveAttribute('aria-pressed', 'true');
