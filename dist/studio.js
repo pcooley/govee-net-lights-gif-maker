@@ -26,6 +26,7 @@ let storageAvailable = false;
 let switching = false;
 const creationModes = ['prompt', 'draw', 'preset', 'scroll'];
 const recentProjects = document.getElementById('recent-projects');
+const recentDialog = document.getElementById('recent-projects-dialog');
 let projectId;
 let exportedFilename;
 let modelId = 'H6811';
@@ -301,6 +302,7 @@ function projectStatus(message = '') {
   const status = $('project-status');
   status.textContent = message;
   status.hidden = !message;
+  $('recent-save-status').textContent = message || (unsaved ? 'Saving…' : projectId ? 'Saved in this browser.' : 'No saved project is open.');
 }
 
 function projectOption(entry) {
@@ -309,31 +311,48 @@ function projectOption(entry) {
 
 function displayUsage(saved) {
   const bytes = saved.projects.reduce((sum, entry) => sum + entry.bytes, 0);
-  $('project-usage').textContent = storageAvailable ?
+  const usage = storageAvailable ?
     saved.projects.length + (saved.projects.length === 1 ? ' project' : ' projects') + ' · ~' +
     (bytes < 1e6 ? Math.ceil(bytes / 1000) + ' KB' : (bytes / 1e6).toFixed(2) + ' MB') +
     (bytes >= 50e6 ? ' · Consider downloading backups' : '') : 'Session only';
+  $('project-usage').textContent = usage;
+  $('recent-project-usage').textContent = usage;
 }
 
 function renderRecentProjects(saved = catalog) {
   displayUsage(saved);
-  const actions = document.createElement('optgroup');
-  actions.label = 'Project actions';
-  actions.append(
-    new Option('New project', 'new'),
-    new Option('Download project JSON', 'download'),
-    new Option('Download project for older apps', 'legacy'),
-    new Option('Import project JSON', 'import')
-  );
-  if (storageAvailable && navigator.storage?.persist) actions.append(new Option('Request persistent storage', 'persist'));
-  if (saved.projects.length) actions.append(new Option('Delete a project…', 'delete'));
-  recentProjects.replaceChildren(new Option('Recent projects', ''), actions);
-  if (saved.projects.length) {
-    const projects = document.createElement('optgroup');
-    projects.label = 'Saved projects';
-    projects.append(...saved.projects.map(projectOption));
-    recentProjects.append(projects);
+  if (!recentDialog.open) return;
+  const filter = $('project-model-filter').value;
+  const query = $('project-search').value.trim().toLocaleLowerCase();
+  const list = $('project-list');
+  const focusedId = list.contains(document.activeElement) ? document.activeElement.dataset.projectId : null;
+  const matches = saved.projects.filter(entry =>
+    (!filter || entry.model === filter) && entry.filename.toLocaleLowerCase().includes(query)).sort((a, b) => b.edited - a.edited);
+  const rows = matches.map(entry => {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'button';
+    button.dataset.projectId = entry.id;
+    if (entry.id === projectId) button.setAttribute('aria-current', 'true');
+    const title = document.createElement('strong');
+    title.textContent = entry.filename;
+    const metadata = document.createElement('span');
+    metadata.textContent = entry.model + ' · ' + new Date(entry.edited).toLocaleString() +
+      (entry.id === projectId ? ' · Current project' : '');
+    button.append(title, metadata);
+    row.append(button);
+    return row;
+  });
+  list.replaceChildren(...rows);
+  if (focusedId) {
+    const replacement = rows.find(row => row.firstChild.dataset.projectId === focusedId);
+    (replacement?.firstChild || $('project-search')).focus({ preventScroll: true });
   }
+  $('project-list-empty').textContent = matches.length ? '' :
+    saved.projects.length ? 'No projects match your search and model.' : 'No saved projects in this browser yet.';
+  recentDialog.querySelector('[data-project-action="delete"]').hidden = !saved.projects.length;
+  recentDialog.querySelector('[data-project-action="persist"]').hidden = !storageAvailable || !navigator.storage?.persist;
 }
 
 function currentProjectSnapshot() {
@@ -401,6 +420,7 @@ function save(message, filename) {
   inFlight = { entry, project, next };
   unsaved = true;
   announce(message || 'Saving…');
+  $('recent-save-status').textContent = 'Saving…';
   // Start the IDB transaction in this event turn, even on an immediate reload.
   pendingSave = projectStore.write(entry, { ...project, revision: previous }, undefined, true, next)
     .then(async () => {
@@ -1946,9 +1966,10 @@ function setDeleteProjectError(message = '') {
 function openDeleteProjectDialog(saved) {
   deleteProjectChoice.replaceChildren(new Option('Choose a project', ''), ...saved.projects.map(projectOption));
   confirmDeleteProject.disabled = true;
+  $('delete-project-description').textContent = 'This permanently removes the selected project from this browser.';
   setDeleteProjectError();
   deleteProjectDialog.showModal();
-  deleteProjectChoice.focus();
+  $('cancel-delete-project').focus();
 }
 
 function showBlankProject() {
@@ -1958,6 +1979,10 @@ function showBlankProject() {
 $('cancel-delete-project').addEventListener('click', () => deleteProjectDialog.close());
 deleteProjectChoice.addEventListener('change', () => {
   confirmDeleteProject.disabled = !deleteProjectChoice.value;
+  const entry = catalog.projects.find(project => project.id === deleteProjectChoice.value);
+  $('delete-project-description').textContent = entry
+    ? 'Delete ' + entry.filename + ' (' + entry.model + ') from this browser?'
+    : 'This permanently removes the selected project from this browser.';
   setDeleteProjectError();
 });
 $('delete-project-form').addEventListener('submit', async event => {
@@ -2108,19 +2133,35 @@ async function saveImportedProject({ entry, project }, reportError) {
   return success;
 }
 
-recentProjects.addEventListener('change', () => {
-  const id = recentProjects.value;
-  recentProjects.value = '';
-  if (!id) return;
+const projectModelFilter = $('project-model-filter');
+projectModelFilter.append(new Option('All models', ''), ...Array.from(lightModels.keys(), id => new Option(id, id)));
+recentProjects.addEventListener('click', () => {
+  recentDialog.showModal();
+  $('recent-save-status').textContent = $('project-status').textContent ||
+    (unsaved ? 'Saving…' : projectId ? 'Saved in this browser.' : 'No saved project is open.');
+  $('project-backups').open = unsaved;
+  renderRecentProjects();
+});
+$('project-search').addEventListener('input', () => renderRecentProjects());
+projectModelFilter.addEventListener('change', () => renderRecentProjects());
+for (const dialog of [importProjectDialog, deleteProjectDialog]) {
+  dialog.addEventListener('close', () => recentProjects.focus());
+}
+recentDialog.addEventListener('click', event => {
+  const button = event.target.closest('[data-project-action], [data-project-id]');
+  if (!button) return;
+  const id = button.dataset.projectAction;
+  if (id === 'download' || id === 'legacy') {
+    recentDialog.close();
+    downloadProject(id === 'legacy').catch(() => projectStatus('Download failed. Please retry.'));
+    return;
+  }
+  if (id !== 'persist') recentDialog.close();
   if (id === 'new') {
     switchProject(() => {
       showBlankProject();
       save('Started a new project.');
     });
-    return;
-  }
-  if (id === 'download' || id === 'legacy') {
-    downloadProject(id === 'legacy').catch(() => projectStatus('Download failed. Please retry.'));
     return;
   }
   if (id === 'persist') {
@@ -2140,8 +2181,9 @@ recentProjects.addEventListener('change', () => {
     return;
   }
   switchProject(async () => {
-    const entry = catalog.projects.find(item => item.id === id);
-    const project = await projectStore.read(id);
+    const entry = catalog.projects.find(item => item.id === button.dataset.projectId);
+    if (!entry) throw Error('Project no longer available');
+    const project = await projectStore.read(entry.id);
     await projectStore.select({ ...entry, revision: project.revision });
     const mode = creationModes.includes(project.mode) ? project.mode : 'prompt';
     showProject(entry.model, project, mode);

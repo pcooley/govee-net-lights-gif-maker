@@ -1,3 +1,4 @@
+import { projectAction } from './helpers/recent-projects.mjs';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -43,7 +44,15 @@ test('100 projects, including ten 120-frame timelines per model, survive reopeni
     return performance.now() - start;
   });
   console.log('Project benchmark', JSON.stringify({ ...stats, readMs, bytes:saved.projects.reduce((n,p) => n+p.bytes,0) }));
-  await page.locator('#recent-projects').selectOption('case-0');
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.getByRole('button', { name: 'Recent projects' }).click();
+  await expect(page.locator('#project-list button')).toHaveCount(100);
+  await page.getByLabel('Search projects').fill('0.GIF');
+  await page.getByLabel('Filter by model').selectOption('H6811');
+  await expect(page.locator('#project-list button').filter({ hasNotText: 'H6811' })).toHaveCount(0);
+  await expect(page.locator('#recent-projects-dialog')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: /^0\.gif H6811/ }).press('Enter');
   await expect(page.locator('#net-model')).toHaveValue('H6811');
   await page.locator('#speed').selectOption('4');
   await ready(page);
@@ -106,18 +115,17 @@ test('a stale tab cannot overwrite edits or resurrect a deleted record', async (
 
 test('v1 and v2 downloadable projects preserve rapid edits and can both be imported', async ({page}) => {
   await page.goto(url);
-  const projects = page.locator('#recent-projects');
   await page.locator('#art-prompt').fill('Final idea');
   await page.locator('[data-story="parts"]').selectOption('3');
   await ready(page);
   for (const [action, version] of [['legacy',1],['download',2]]) {
     const pending = page.waitForEvent('download');
-    await projects.selectOption(action);
+    await projectAction(page, action);
     const path = await (await pending).path();
     const file = JSON.parse(await readFile(path,'utf8'));
     expect(file.version).toBe(version);
     expect(file.project.story.parts).toBe('3');
-    await projects.selectOption('import');
+    await projectAction(page, 'import');
     await page.locator('#project-file').setInputFiles(path);
     await page.locator('#import-project-form [type=submit]').click();
     await expect(page.locator('#import-project-dialog')).toBeHidden();
@@ -157,7 +165,7 @@ test('failed autosave keeps the last good record and lets the user export', asyn
   await expect(page.locator('#art-prompt')).toHaveValue('Recoverable');
   expect(await page.evaluate(async id => (await projectStore.read(id)).draft['art-prompt'], before.id)).toBe('Saved');
   const pending = page.waitForEvent('download');
-  await page.locator('#recent-projects').selectOption('download');
+  await projectAction(page, 'download');
   const file = JSON.parse(await readFile(await (await pending).path(),'utf8'));
   expect(file.project.draft['art-prompt']).toBe('Recoverable');
 });
