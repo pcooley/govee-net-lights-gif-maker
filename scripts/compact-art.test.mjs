@@ -151,3 +151,16 @@ test('canonical examples and public schemas stay aligned with the released reade
   const sample=load({palette:{},background:[],frames:[[],[]]});
   assert.deepEqual(load(normalize(context.writeAnimationArt(sample,40,12))),sample);
 });
+
+test('legacy size allowances preserve large historical files with explicit boundaries',()=>{
+  const art={palette:{A:'#FFFFFF'},background:[],frames:[[],[]]};
+  const json=JSON.stringify(art);
+  assert.equal(context.loadPromptArt(json+' '.repeat(4000000-json.length)).length,2);
+  assert.throws(()=>context.loadPromptArt(json+' '.repeat(4000001-json.length)),/4 MB/);
+  art.frames[0]=Array(65536).fill([0,0,'A']);assert.equal(load(art)[0][0],0xFFFFFF);
+  art.frames[0].push([0,0,'A']);assert.throws(()=>load(art),/65536-run/);
+  art.frames[0]=Array(25000).fill([0,0,'A'.repeat(40)]);assert.equal(load(art)[0][0],0xFFFFFF);
+  art.frames[0].push([0,0,'A']);assert.throws(()=>load(art),/1000000 run-pixel/);
+  art.frames=Array.from({length:26},()=>[]);assert.equal(load(art,96,96).length,26);
+  art.frames.push([]);assert.throws(()=>load(art,96,96),/expanded pixel/);
+});
