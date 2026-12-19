@@ -81,7 +81,11 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
     'Return exactly one complete JSON object in a single fenced JSON code block. Put no text before or after the block. Inside, use double-quoted JSON strings and include every required entry.',
     ...directions,
     'Think of the ' + gridLabel() + ' grid as a low-resolution 8-bit display seen from across the street. Use chunky silhouettes, a few bold contrasting colors, and open space around the main subject. Skip fine texture and tiny details.',
-    plan ? 'Follow the chosen personality and motion settings. Keep each beat readable.' : 'Make the scene feel warm and playful. Give people one easy-to-spot reason to smile, such as an expressive pose, a cozy glow, or a small visual surprise that fits the scene.',
+    'Make the main subject large enough to recognize immediately. Keep its defining silhouette clear and its important parts connected. Use bold contrast and generous open space instead of tiny decoration.',
+    animated
+      ? 'Within the requested scene and motion settings, choose expressive actions such as cheerfully waving, gently bobbing, softly glowing, or playfully bouncing only when they fit. Use one readable action at a time. These examples are optional and do not add beats or override holds, camera choices, timing, or the user’s idea.'
+      : 'Choose an expressive pose, cozy colors, or a softly glowing accent when it fits the user’s idea. Show the feeling through a bold pose and clear shapes that read in one still image.',
+    plan ? 'Follow the chosen personality and motion settings. Keep each beat readable.' : 'Give people one easy-to-spot reason to smile, such as a cheerful pose, a cozy glow, or a small playful surprise that fits the scene. Follow any mood the user requests.',
     'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
     'The JSON object must match this schema. Do not include comments, trailing commas, or placeholders.',
     JSON.stringify(promptArtSchema(frameCount, plan?.cap), null, 2),
