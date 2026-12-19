@@ -7,8 +7,7 @@ for (const [label, curtain] of [['Net Lights', false], ['Curtain Lights & Lightw
   group.label = label;
   for (const [id, profile] of lightModels) {
     if (Boolean(profile.curtain) !== curtain) continue;
-    const name = curtain ? profile.name + ' ' : '';
-    group.append(new Option(name + id + ' · ' + profile.width + ' × ' + profile.height, id));
+    group.append(new Option(lightModelOption(id), id));
   }
   modelPicker.append(group);
 }
@@ -1726,6 +1725,7 @@ document.querySelectorAll('[data-street-view]').forEach(button => {
 
 function applyModelLayout(project) {
   $('net-model').value = modelId;
+  $('light-profile').textContent = lightModelSummary(modelId);
   $('editor-size').textContent = gridLabel() + ' pixels';
   $('model-compatibility').hidden = !model.curtain;
   $('import-device').textContent = model.name;

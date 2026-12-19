@@ -43,6 +43,19 @@ button:disabled { cursor: default; opacity: .42; }
 .logo i:last-child { opacity: .4; }
 .header-actions, .actions { display: flex; align-items: center; gap: 8px; }
 .header-actions { flex-wrap: wrap; justify-content: flex-end; gap: 8px 16px; margin-inline-start: auto; }
+.header-actions { max-width: 100%; min-width: 0; }
+.light-picker { display: grid; gap: 4px; width: min(32rem, 42vw); min-width: 0; }
+.light-picker label { color: var(--muted); font-size: .8125rem; }
+.light-picker select { width: 100%; min-width: 0; min-height: 44px; }
+#light-profile { margin-block: 10px 6px; font-size: .9375rem; overflow-wrap: anywhere; }
+.light-help { font-size: .875rem; max-width: 70ch; }
+.light-help summary { cursor: pointer; min-height: 32px; padding-block: 6px; }
+.light-help p { padding-block: 4px 8px; }
+@media (max-width: 540px) {
+  .header-actions { flex-basis: 100%; }
+  .light-picker { order: 1; flex-basis: 100%; width: 100%; }
+}
+@media (max-width: 850px) { .header { position: static; } }
 .metadata { color: var(--muted); font: .76rem ui-monospace, SFMono-Regular, Consolas, monospace; }
 .primary, .button, .tool { border: 1px solid var(--border); border-radius: 8px; color: var(--text); background: var(--control); min-height: 38px; padding: 7px 12px; font-size: .875rem; font-weight: 620; }
 .primary { background: var(--green); border-color: var(--green); color: #172311; padding-inline: 15px; white-space: nowrap; }

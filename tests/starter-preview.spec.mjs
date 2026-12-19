@@ -38,7 +38,7 @@ test('loads and autoplays the example on the main canvas and timeline', async ({
   await expect(page.locator('#frame-count')).toHaveText('19 frames');
   await expect(play).toHaveAttribute('aria-pressed', 'false');
 
-  await page.getByLabel('Net light model').selectOption('H6810');
+  await page.getByLabel('Your Govee lights').selectOption('H6810');
   await expect(canvas).toHaveAttribute('width', '400');
   await expect(page.locator('#frame-count')).toHaveText('18 frames');
   await expect(play).toHaveAttribute('aria-pressed', 'true');
