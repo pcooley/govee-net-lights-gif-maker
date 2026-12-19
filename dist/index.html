@@ -30,8 +30,10 @@
   <a class="brand" href="/" aria-label="Netlight Studio home"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Netlight<span class="brand-light">Studio</span></a>
   <div class="header-actions">
     <a id="project-support" href="https://buymeacoffee.com/pcooley" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
-    <select autocomplete="off" id="net-model" aria-label="Net light model">
-    </select>
+    <div class="light-picker">
+      <label for="net-model">Your Govee lights</label>
+      <select autocomplete="off" id="net-model" aria-describedby="light-profile light-canvas light-picker-help"></select>
+    </div>
     <select id="recent-projects" aria-label="Recent projects" aria-describedby="project-status">
       <option value="">Recent projects</option>
     </select>
@@ -80,8 +82,14 @@
 </dialog>
 <main>
   <section class="intro" aria-labelledby="title">
-    <div><h1 id="title">GIF Maker for Govee Net Lights</h1><p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p></div>
+    <div><h1 id="title">GIF Maker for Govee Net Lights</h1></div>
     <button type="button" id="mode-hints" aria-expanded="true" aria-controls="creation-choices">Hide tips</button>
+    <div class="light-identification">
+      <p id="light-profile" role="status"></p>
+      <p id="light-canvas"></p>
+      <details class="light-help"><summary>Not sure which lights you have?</summary><p id="light-picker-help">Match the product name and size on your box or order. Sizes are width × height in feet; your packaging may list them in the opposite order or round differently. Confirm the code in brackets using the product label or Govee Home device information. Canvas dimensions are pixels, columns × rows. Experimental profiles still need hardware verification.</p></details>
+      <p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p>
+    </div>
   </section>
   <div id="creation-choices" class="creation-modes actions" role="group" aria-label="How to create">
     <button class="button" id="prompt-mode" aria-label="Create with AI" aria-describedby="prompt-hint" type="button" aria-pressed="true" aria-controls="prompt-workflow"><span>Create with AI</span><small id="prompt-hint">Describe a custom story</small></button>
