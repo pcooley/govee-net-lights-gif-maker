@@ -35,14 +35,43 @@
       <label for="net-model">Your Govee lights</label>
       <select autocomplete="off" id="net-model" aria-describedby="light-profile light-canvas light-picker-help"></select>
     </div>
-    <select id="recent-projects" aria-label="Recent projects" aria-describedby="project-status">
-      <option value="">Recent projects</option>
-    </select>
+    <button class="button compact" id="recent-projects" type="button" aria-haspopup="dialog" aria-describedby="project-status">Recent projects</button>
 
   </div>
   <p id="project-status" role="status" hidden></p>
   <p id="storage-warning" role="alert" hidden></p>
 </header>
+<dialog class="project-dialog recent-dialog" id="recent-projects-dialog" aria-labelledby="recent-projects-title">
+  <h2 id="recent-projects-title">Recent projects</h2>
+  <p id="recent-save-status" role="status"></p>
+  <div class="recent-filters">
+    <label>Search projects <input id="project-search" type="search" autofocus></label>
+    <label>Filter by model <select id="project-model-filter"></select></label>
+  </div>
+  <p id="project-list-empty" role="status"></p>
+  <ul id="project-list" aria-label="Saved projects"></ul>
+  <div class="actions">
+    <button class="button" type="button" data-project-action="new">New project</button>
+    <button class="button" type="button" data-project-action="import">Import project JSON</button>
+  </div>
+  <details id="project-backups">
+    <summary>Editable backups</summary>
+    <p>Saved projects belong to this browser and site. GIFs are for playback. Editable JSON backups can contain your prompts.</p>
+    <div class="actions">
+      <button class="button" type="button" data-project-action="download">Download project JSON</button>
+      <button class="button" type="button" data-project-action="legacy">Download legacy JSON</button>
+    </div>
+  </details>
+  <details>
+    <summary>Manage storage</summary>
+    <p id="recent-project-usage"></p>
+    <div class="actions">
+      <button class="button" type="button" data-project-action="persist" hidden>Request persistent storage</button>
+      <button class="button" type="button" data-project-action="delete" hidden>Delete a saved project…</button>
+    </div>
+  </details>
+  <form method="dialog"><button class="button">Close</button></form>
+</dialog>
 <dialog class="project-dialog" id="link-dialog" aria-labelledby="link-title">
   <form method="dialog">
     <h2 id="link-title">Animation preview</h2>

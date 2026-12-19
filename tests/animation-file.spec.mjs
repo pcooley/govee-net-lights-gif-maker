@@ -1,3 +1,4 @@
+import { projectAction } from './helpers/recent-projects.mjs';
 import {readFile} from 'node:fs/promises';
 import {test,expect} from '@playwright/test';
 import {decompressFrames,parseGIF} from 'gifuct-js';
@@ -32,8 +33,8 @@ test('file and paste share compact pixels, preview before applying, append, undo
  await page.locator('#undo').click();expect(await page.evaluate(()=>frames)).toEqual(original);
  await choose(page,walking.art,'雪とキツネ.json');await replace(page);expect(await page.evaluate(()=>frames)).toEqual(expected);
  await ready(page);await page.reload();await ready(page);expect(await page.evaluate(()=>frames)).toEqual(expected);
- const pending=page.waitForEvent('download');await page.locator('#recent-projects').selectOption('download');const backup=await readFile(await(await pending).path());
- await page.locator('#recent-projects').selectOption('import');await page.locator('#project-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backup});
+ const pending=page.waitForEvent('download');await projectAction(page, 'download');const backup=await readFile(await(await pending).path());
+ await projectAction(page, 'import');await page.locator('#project-file').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backup});
  await page.locator('#import-project-form [type=submit]').click();await expect(page.locator('#import-project-dialog')).toBeHidden();expect(await page.evaluate(()=>frames)).toEqual(expected);
  await page.getByLabel('AI response JSON',{exact:true}).fill(JSON.stringify(walking.art));await page.getByRole('button',{name:'Check response',exact:true}).click();await replace(page);
  expect(await page.evaluate(()=>frames)).toEqual(expected);

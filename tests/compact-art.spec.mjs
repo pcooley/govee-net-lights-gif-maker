@@ -1,3 +1,4 @@
+import { projectAction } from './helpers/recent-projects.mjs';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { decompressFrames, parseGIF } from 'gifuct-js';
@@ -55,10 +56,10 @@ test('compact import supports append, replace, undo and repair without damaging 
   await page.reload();
   await page.evaluate(async()=>{await projectsReady;});
   expect(await page.evaluate(()=>frames)).toEqual(expected);
-  const pending=page.waitForEvent('download');await page.locator('#recent-projects').selectOption('download');
+  const pending=page.waitForEvent('download');await projectAction(page, 'download');
   const backup=await readFile(await(await pending).path());
   expect(backup.length).toBeGreaterThan(0);
-  await page.locator('#recent-projects').selectOption('import');
+  await projectAction(page, 'import');
   await page.locator('#project-file').setInputFiles({name:'compact-project.json',mimeType:'application/json',buffer:backup});
   await page.locator('#import-project-form [type="submit"]').click();
   await expect(page.locator('#import-project-dialog')).toBeHidden();

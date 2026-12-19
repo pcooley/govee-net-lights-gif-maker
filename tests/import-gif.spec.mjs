@@ -1,3 +1,4 @@
+import { projectAction } from './helpers/recent-projects.mjs';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { decompressFrames, parseGIF } from 'gifuct-js';
@@ -300,11 +301,11 @@ for (const [model, width] of [['H6811',40],['H6810',20]]) {
     await expect(el('play')).toHaveAttribute('aria-pressed', 'true');
     await el('play').click();
     const pending = page.waitForEvent('download');
-    await el('recent-projects').selectOption('download');
+    await projectAction(page, 'download');
     const buffer = await readFile(await (await pending).path());
     await page.reload();
     await expect(el('frame-count')).toHaveText('120 frames');
-    await el('recent-projects').selectOption('import');
+    await projectAction(page, 'import');
     await el('project-file').setInputFiles({ name:'story.json', mimeType:'application/json', buffer });
     await page.locator('#import-project-form [type="submit"]').click();
     await expect(el('import-project-dialog')).toBeHidden();
