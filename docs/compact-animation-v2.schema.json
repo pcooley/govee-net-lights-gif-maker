@@ -14,6 +14,8 @@
       },
       "additionalProperties": {
         "type": "string",
+        "minLength": 7,
+        "maxLength": 7,
         "pattern": "^#[0-9A-Fa-f]{6}$"
       }
     },
@@ -39,7 +41,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[.A-L]+$"
+            "pattern": "^[.A-L]+$(?![\\s\\S])"
           }
         ],
         "items": false,
@@ -54,7 +56,7 @@
       "maxProperties": 64,
       "propertyNames": {
         "type": "string",
-        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "array",
@@ -62,7 +64,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 96,
-          "pattern": "^[.A-L]+$"
+          "pattern": "^[.A-L]+$(?![\\s\\S])"
         },
         "minItems": 1,
         "maxItems": 96
@@ -106,7 +108,7 @@
                 },
                 {
                   "type": "string",
-                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
                 }
               ],
               "items": false,
@@ -135,7 +137,7 @@
           },
           "group": {
             "type": "string",
-            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
           },
           "mirror": {
             "type": "boolean"
@@ -168,7 +170,7 @@
       "maxProperties": 16,
       "propertyNames": {
         "type": "string",
-        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
       },
       "additionalProperties": {
         "type": "object",

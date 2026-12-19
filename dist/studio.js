@@ -1346,6 +1346,7 @@ function checkArtResponse(extractBlock = false) {
         ? 'Exact JSON parser error (positions refer to the checked payload after trimming whitespace and any outer fence): ' + error.message
         : 'Netlight Studio validation error: ' + error.message,
       frameHint,
+      'If the response uses compact version 2, keep version:2 and correct its sprites, track references, and 1-based inclusive key frames. Do not replace tracks with a frames field. Use only the supported declarative operations.',
       'Use the original schema and check that every pixel fits the ' + gridLabel() + ' grid for the Govee ' + modelId + '.',
       'Parse the exact corrected payload and check its structure, frame count, and pixel bounds. Return the complete JSON object in a single fenced JSON code block with no text outside it.'
     ].filter(Boolean).join('\n');

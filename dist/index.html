@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
+<script defer src="compact-art.js"></script>
 <script defer src="prompt-art.js"></script>
 <script defer src="prompt-ideas.js"></script>
 <script defer src="presets.js"></script>
@@ -290,6 +291,8 @@
                   <p>Set transitions and the loop in Storyboard &amp; timing. Effects share the existing time.</p>
                 </details>
                 <details id="technical"><summary>Technical settings</summary>
+                  <label>AI response format<select data-story="format"><option value="literal">Standard · Explicit frames</option><option value="compact">Compact · Reusable drawings (experimental)</option></select></label>
+                  <p>Compact asks AI to draw objects once and describe their motion. Both formats import as editable frames. Standard remains available for any AI chat.</p>
                   <label>Timing<select data-story="priority"><option value="auto">Automatic</option><option value="duration">Duration priority</option><option value="frames">Frame priority</option></select></label>
                   <label for="chat-frames">Animation frames</label>
                   <input data-story="count" id="chat-frames" type="number" min="2" max="120" value="30">

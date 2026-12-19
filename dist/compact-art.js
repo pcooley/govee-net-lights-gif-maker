@@ -9,7 +9,7 @@ function compactArtSchema(frameCount, width, height, cap = 12) {
   const array = (items, maxItems, minItems = 0) => ({ type: 'array', items, minItems, maxItems });
   const object = (properties, required = Object.keys(properties)) => ({ type: 'object', additionalProperties: false, properties, required });
   const tuple = prefixItems => ({ type: 'array', prefixItems, items: false, minItems: prefixItems.length, maxItems: prefixItems.length });
-  const name = { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_-]{0,31}$' };
+  const name = { type: 'string', pattern: '^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])' };
   const position = tuple([integer(1, frameCount), integer(-4096, 4096), integer(-4096, 4096)]);
   const motion = object({ keys: array(position, 120, 1), interpolation: { enum: ['step', 'linear'] } }, ['keys']);
   return {
@@ -17,12 +17,12 @@ function compactArtSchema(frameCount, width, height, cap = 12) {
     ...object({
       version: { const: 2 },
       palette: { type: 'object', maxProperties: cap, propertyNames: { pattern: '^[A-L]$' },
-        additionalProperties: { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' } },
+        additionalProperties: { type: 'string', minLength: 7, maxLength: 7, pattern: '^#[0-9A-Fa-f]{6}$' } },
       frameCount: { const: frameCount },
       background: array(tuple([integer(0, width - 1), integer(0, height - 1),
-        { type: 'string', minLength: 1, maxLength: width, pattern: '^[.A-L]+$' }]), 16384),
+        { type: 'string', minLength: 1, maxLength: width, pattern: '^[.A-L]+$(?![\\s\\S])' }]), 16384),
       sprites: { type: 'object', maxProperties: 64, propertyNames: name,
-        additionalProperties: array({ type: 'string', minLength: 1, maxLength: 96, pattern: '^[.A-L]+$' }, 96, 1) },
+        additionalProperties: array({ type: 'string', minLength: 1, maxLength: 96, pattern: '^[.A-L]+$(?![\\s\\S])' }, 96, 1) },
       tracks: array(object({
         from: integer(1, frameCount), to: integer(1, frameCount),
         keys: array(tuple([...position.prefixItems, name]), 120, 1),
@@ -50,7 +50,7 @@ function renderCompactArt(art, width, height) {
   function list(value, path, min, max) {
     if (!Array.isArray(value) || value.length < min || value.length > max) fail(path, 'expected ' + min + '–' + max + ' entries.');
   }
-  const name = /^[A-Za-z][A-Za-z0-9_-]{0,31}$/;
+  const name = /^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\s\S])/;
   function dictionary(value, path, max) {
     if (!plain(value) || Object.keys(value).length > max) fail(path, 'expected at most ' + max + ' named entries.');
     for (const key of Object.keys(value)) if (!name.test(key)) fail(path, 'names must start with a letter and use at most 32 letters, digits, underscores or hyphens.');
@@ -65,7 +65,7 @@ function renderCompactArt(art, width, height) {
   if (!plain(art.palette) || Object.keys(art.palette).length > 12) fail('palette', 'use at most 12 colors.');
   const colors = new Map([['.', 0]]);
   for (const [letter, color] of Object.entries(art.palette)) {
-    if (!/^[A-L]$/.test(letter) || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) fail('palette.' + letter, 'use A–L and six-digit #RRGGBB colors.');
+    if (letter.length !== 1 || !/^[A-L]$/.test(letter) || typeof color !== 'string' || color.length !== 7 || !/^#[0-9a-f]{6}$/i.test(color)) fail('palette.' + letter, 'use A–L and six-digit #RRGGBB colors.');
     colors.set(letter, parseInt(color.slice(1), 16));
   }
   function pixels(value, path, max) {
@@ -111,7 +111,7 @@ function renderCompactArt(art, width, height) {
     }
     if (value.keys[0][0] !== first) fail(path + '.keys[0]', 'first key must start at frame ' + first + '.');
   }
-  const groups = art.groups ?? {};
+  const groups = art.groups === undefined ? {} : art.groups;
   dictionary(groups, 'groups', COMPACT_LIMITS.groups);
   for (const [key, group] of Object.entries(groups)) {
     object(group, 'groups.' + key, ['keys'], ['interpolation']);

@@ -82,7 +82,7 @@ continuity must be deliberately authored within the requested frame budget.
 
 ## Limits and recovery
 
-Limits apply before allocating the editable RGB timeline: 256 KiB minified UTF-8
+Limits apply before allocating the editable RGB timeline: 256 KiB UTF-8 payload
 data, 2–120 frames, at most 240,000 expanded display pixels, 64 sprites, 96 pixels
 per sprite side, 16,384 combined sprite pixels, 128 tracks, 16 groups, and 120
 keys per track/group/camera. Coordinates are integers from -4096 to 4096.

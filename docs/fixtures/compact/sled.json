@@ -2,7 +2,9 @@
   "version": 2,
   "palette": {
     "A": "#FFFFFF",
-    "B": "#FF3322"
+    "B": "#F13B2A",
+    "C": "#77CCFF",
+    "D": "#FFB34D"
   },
   "frameCount": 20,
   "background": [

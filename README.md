@@ -61,3 +61,12 @@ Project file v2 stores the timeline in the frames field as codec v1. Color zero 
 Edit `dist/robots.txt` and `dist/sitemap.xml` together. Only the public homepage belongs in the sitemap. The API exclusion is advisory and does not replace Worker controls. Leave Cloudflare AI preferences unchanged. Run `python3 scripts/check-discovery.py` locally or append a preview URL to check HTTP responses. Preview files must reference production. The tag workflow also checks https://netlightstudio.com/ after deployment. If the live rules conflict, compare the served file with the release asset and check Cloudflare managed robots settings before changing policy. To roll back, revert the discovery change and release the tested revision.
 
 The inspiration model decision and failed-call allowance handling are recorded in [AI inspiration model review](docs/ai-inspiration-model.md).
+
+### Experimental compact AI animations
+
+Under **Advanced story settings → Technical settings → AI response format**, choose
+**Compact · Reusable drawings (experimental)** to request animation interchange
+v2. Sprites and motion tracks expand into the same editable timeline as ordinary
+JSON. Standard explicit frames remain the default, and both formats can be pasted
+into **AI response JSON**. Saved project versions are independent. See the
+[format contract, limits, and examples](docs/compact-animation-v2.md).
