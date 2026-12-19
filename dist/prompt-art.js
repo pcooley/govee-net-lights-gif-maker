@@ -106,7 +106,9 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
       ? 'Within the requested scene and motion settings, choose expressive actions such as cheerfully waving, gently bobbing, softly glowing, or playfully bouncing only when they fit. Use one readable action at a time. These examples are optional and do not add beats or override holds, camera choices, timing, or the user’s idea.'
       : 'Choose an expressive pose, cozy colors, or a softly glowing accent when it fits the user’s idea. Show the feeling through a bold pose and clear shapes that read in one still image.',
     plan ? 'Follow the chosen personality and motion settings. Keep each beat readable.' : 'Give people one easy-to-spot reason to smile, such as a cheerful pose, a cozy glow, or a small playful surprise that fits the scene. Follow any mood the user requests.',
-    'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
+    compact
+      ? 'Use only dots and letters A–L as pixels. Background dots turn LEDs off. Sprite dots are transparent unless their track sets transparent:false, which erases to off. Define every used letter in "palette" with a six-digit #RRGGBB color.'
+      : 'A dot turns an LED off. Use only dots and letters A–L as pixels. Define every used letter in "palette" with a six-digit #RRGGBB color.',
     'The JSON object must match this schema. Do not include comments, trailing commas, or placeholders.',
     JSON.stringify(compact ? compactArtSchema(frameCount, WIDTH, HEIGHT, plan?.cap) : promptArtSchema(frameCount, plan?.cap), null, 2),
     'Before sending, parse the exact contents of the code block and check it against the schema if you can run a validator. Otherwise check each required field and count manually. Fix any failures and recheck the final block.',

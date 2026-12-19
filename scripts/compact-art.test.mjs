@@ -120,6 +120,7 @@ test('literal v1 and still-image import remain unchanged; compact prompts use on
   const p=context.chatArtPrompt('Snow',20,4,'',plan);
   assert(p.includes('"version"'));assert(p.includes('"const": 2'));assert(p.includes('"maxProperties": 3'));assert(!p.includes('Fill in every frame explicitly'));assert(!p.includes('Redraw changing pixels in every frame'));assert(!p.includes('"frames":'));
   assert(p.includes('Frames 1–20'));assert(p.includes('4 frames per second'));
+  assert(p.includes('Sprite dots are transparent unless'));assert(!p.includes('A dot turns an LED off.'));
   const literal=context.chatArtPrompt('Snow',20,4,'',{...plan,format:'literal'});assert(literal.includes('Fill in every frame explicitly'));assert(literal.includes('"frames":'));
   const still=context.chatArtPrompt('Snow',1,4,'',plan);assert(!still.includes('"version"'));assert(still.includes('"rows"'));
 });
