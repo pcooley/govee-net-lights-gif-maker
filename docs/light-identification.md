@@ -2,23 +2,27 @@
 
 ## Decision
 
-Lead with the familiar Govee product family and a verified nominal physical size.
-Keep the model code in brackets to confirm a match. Display animation dimensions
-separately as columns × rows and total canvas pixels. A flat net has width and
-height; depth is not useful for choosing its animation profile.
+Use the approved succinct option 1. Put Govee in the menu group headings and
+keep individual options short: **Net Lights · 9.4×2.8 ft [H6811]**. Remove Outdoor
+from display copy and use normal word spacing, with no spaces around ×.
+Physical sizes consistently mean width × height; explain that once in the help.
+This replaces the initial package-order label proposal. The selected summary is
+**Net Lights [H6811] · 9.4×2.8 ft**, with **Canvas: 40×12 pixels (480 total)** on a
+separate secondary line. The Govee brand remains in the control label and group
+headings without repetition in each option or summary.
 
-The selector preserves Govee's listed size order so buyers can match their box.
-For example, H6811 is listed as 2.8 × 9.4 ft. The visible selected-profile summary
-spells out its horizontal layout as 9.4 ft wide × 2.8 ft high, followed by the
-40 × 12 pixel canvas. This avoids swapping the order without explanation or
-confusing feet with pixels. The summary wraps at narrow widths even if the native
-select truncates a long option. Identification help explains the product label,
-Govee Home device information and nominal size rounding.
+The experimental profiles keep a separate labelled group and their existing
+hardware-verification notice. Unknown physical sizes stay omitted; menu options
+can use an explicitly labelled px fallback. Dimensions in feet and pixels are
+never presented as interchangeable. Removing Outdoor is a brevity decision, not
+an assertion about waterproof ratings of every supported product.
 
-The same summaries update after model selection, project restore and linked
-project import through the existing model layout function. Model identifiers,
-storage keys, GIF dimensions, calibration and Govee Home device names are kept as
-existing profile data. Product display names are separate metadata.
+The summary wraps at narrow widths even if the native select truncates a long
+option. Identification help explains width/height, package order/rounding,
+product labels and Govee Home device information. Summaries update through the
+existing model-layout function on selection and restore. Model identifiers,
+storage keys, GIF dimensions, calibration and Govee Home device names remain
+existing profile data.
 
 ## Source review, December 2026
 

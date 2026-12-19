@@ -47,7 +47,8 @@ button:disabled { cursor: default; opacity: .42; }
 .light-picker { display: grid; gap: 4px; width: min(32rem, 42vw); min-width: 0; }
 .light-picker label { color: var(--muted); font-size: .8125rem; }
 .light-picker select { width: 100%; min-width: 0; min-height: 44px; }
-#light-profile { margin-block: 10px 6px; font-size: .9375rem; overflow-wrap: anywhere; }
+#light-profile { margin-block: 10px 2px; font-size: .9375rem; overflow-wrap: anywhere; }
+#light-canvas { font-size: .8125rem; margin-bottom: 4px; }
 .light-help { font-size: .875rem; max-width: 70ch; }
 .light-help summary { cursor: pointer; min-height: 32px; padding-block: 6px; }
 .light-help p { padding-block: 4px 8px; }

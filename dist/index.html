@@ -32,7 +32,7 @@
     <a id="project-support" href="https://buymeacoffee.com/pcooley" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
     <div class="light-picker">
       <label for="net-model">Your Govee lights</label>
-      <select autocomplete="off" id="net-model" aria-describedby="light-profile light-picker-help"></select>
+      <select autocomplete="off" id="net-model" aria-describedby="light-profile light-canvas light-picker-help"></select>
     </div>
     <select id="recent-projects" aria-label="Recent projects" aria-describedby="project-status">
       <option value="">Recent projects</option>
@@ -86,7 +86,8 @@
     <button type="button" id="mode-hints" aria-expanded="true" aria-controls="creation-choices">Hide tips</button>
     <div class="light-identification">
       <p id="light-profile" role="status"></p>
-      <details class="light-help"><summary>Not sure which lights you have?</summary><p id="light-picker-help">Match the product name and size on your box or order. Confirm the code in brackets using the product label or Govee Home device information. Physical sizes are in feet; the animation canvas is in pixels, columns × rows. Sizes can be rounded differently on packaging. Experimental profiles still need hardware verification.</p></details>
+      <p id="light-canvas"></p>
+      <details class="light-help"><summary>Not sure which lights you have?</summary><p id="light-picker-help">Match the product name and size on your box or order. Sizes are width × height in feet; your packaging may list them in the opposite order or round differently. Confirm the code in brackets using the product label or Govee Home device information. Canvas dimensions are pixels, columns × rows. Experimental profiles still need hardware verification.</p></details>
       <p id="model-compatibility" class="metadata" hidden>Experimental curtain profile. Govee Home GIF import and playback still need hardware verification.</p>
     </div>
   </section>
