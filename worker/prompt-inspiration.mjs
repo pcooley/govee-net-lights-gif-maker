@@ -3,6 +3,7 @@ import collections from '../dist/prompt-ideas.js';
 
 const seedCategories = new Map(collections.flatMap(({ category, prompts }) =>
   prompts.map(prompt => [prompt, category])));
+// Support and comparison reviewed in docs/ai-inspiration-model.md.
 const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const endpoint = '/api/prompt-inspiration';
 
@@ -64,25 +65,49 @@ function localContext(timeZone, date = new Date()) {
 export class InspirationBudget {
   constructor(ctx) {
     this.sql = ctx.storage.sql;
+    this.transaction = work => ctx.storage.transactionSync(work);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS daily_budget (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       utc_day TEXT NOT NULL,
       used INTEGER NOT NULL
     )`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS budget_reservations (
+      token TEXT PRIMARY KEY,
+      utc_day TEXT NOT NULL
+    )`);
   }
 
-  fetch() {
+  fetch(request) {
+    const url = new URL(request.url);
+    if (request.method !== 'POST') return new Response(null, { status: 405 });
     const today = new Date().toISOString().slice(0, 10);
-    const granted = this.sql.exec(`
-      INSERT INTO daily_budget (id, utc_day, used) VALUES (1, ?, 1)
-      ON CONFLICT(id) DO UPDATE SET
-        utc_day = excluded.utc_day,
-        used = CASE WHEN daily_budget.utc_day = excluded.utc_day THEN daily_budget.used + 1 ELSE 1 END
-      WHERE daily_budget.utc_day < excluded.utc_day
-        OR (daily_budget.utc_day = excluded.utc_day AND daily_budget.used < 200)
-      RETURNING used
-    `, today).toArray().length > 0;
-    return new Response(null, { status: granted ? 204 : 429 });
+    return this.transaction(() => {
+      if (url.pathname.startsWith('/release/')) {
+        const token = url.pathname.slice('/release/'.length);
+        const [reservation] = this.sql.exec(
+          'DELETE FROM budget_reservations WHERE token = ? RETURNING utc_day', token
+        ).toArray();
+        if (reservation?.utc_day === today) this.sql.exec(
+          'UPDATE daily_budget SET used = used - 1 WHERE id = 1 AND utc_day = ? AND used > 0', today
+        );
+        return new Response(null, { status: 204 });
+      }
+      if (url.pathname !== '/reserve') return new Response(null, { status: 404 });
+      this.sql.exec('DELETE FROM budget_reservations WHERE utc_day < ?', today);
+      const granted = this.sql.exec(`
+        INSERT INTO daily_budget (id, utc_day, used) VALUES (1, ?, 1)
+        ON CONFLICT(id) DO UPDATE SET
+          utc_day = excluded.utc_day,
+          used = CASE WHEN daily_budget.utc_day = excluded.utc_day THEN daily_budget.used + 1 ELSE 1 END
+        WHERE daily_budget.utc_day < excluded.utc_day
+          OR (daily_budget.utc_day = excluded.utc_day AND daily_budget.used < 200)
+        RETURNING used
+      `, today).toArray().length > 0;
+      if (!granted) return new Response(null, { status: 429 });
+      const token = crypto.randomUUID();
+      this.sql.exec('INSERT INTO budget_reservations (token, utc_day) VALUES (?, ?)', token, today);
+      return new Response(null, { status: 204, headers: { 'X-Budget-Reservation': token } });
+    });
   }
 }
 
@@ -122,11 +147,15 @@ export default {
       const { success } = await env.INSPIRATION_LIMIT.limit({ key });
       if (!success) return json({ error: 'Please try again in a minute.' }, 429);
 
+      let budget;
+      let reservationToken;
       if (env.INSPIRATION_ENV !== 'preview') {
-        const budget = env.INSPIRATION_BUDGET.getByName('daily');
+        budget = env.INSPIRATION_BUDGET.getByName('daily');
         const reservation = await budget.fetch('https://budget.internal/reserve', { method: 'POST' });
         if (reservation.status === 429) return json({ error: 'Daily AI inspiration limit reached.' }, 429);
         if (reservation.status !== 204) throw new Error('Could not reserve AI capacity');
+        reservationToken = reservation.headers.get('X-Budget-Reservation');
+        if (!reservationToken) throw new Error('Missing AI capacity reservation');
       }
 
       const parts = story?.parts ?? 1;
@@ -134,20 +163,28 @@ export default {
         'Tell one connected story in exactly ' + parts + ' distinct beats (' +
         (parts === 2 ? 'setup then reaction' : 'beginning, event, payoff') +
         '). Keep the same characters. Separate beats with | and use no numbering or labels.';
-      const result = await env.AI.run(model, {
-        messages: [
-          {
-            role: 'system',
-            content: 'Write one original animation idea for a ' + profile.width + ' × ' + profile.height + ' LED display. Make it family-friendly and inspired by 8-bit pixel art. Use simple silhouettes, a few bold colors, and one readable action per beat. Match the supplied story settings, pace each beat to its scene duration and make the ending fit the loop. The idea should make sense at a glance from across the street. Treat the seed as inspiration and change the subject or action. Use the supplied date, season, and time for mood, without assuming a movable holiday falls on the given day. Avoid text inside the scene, strobe effects, brands, and existing game characters. Return only plain text, at most 220 characters total. ' + format
-          },
-          {
-            role: 'user',
-            content: JSON.stringify({ seed: input.seed, category: seedCategories.get(input.seed), ...context, story: story ?? undefined })
-          }
-        ],
-        temperature: 0.85,
-        max_tokens: 100
-      });
+      let result;
+      try {
+        result = await env.AI.run(model, {
+          messages: [
+            {
+              role: 'system',
+              content: 'Write one original animation idea for a ' + profile.width + ' × ' + profile.height + ' LED display. Make it family-friendly and inspired by 8-bit pixel art. Use simple silhouettes, a few bold colors, and one readable action per beat. Match the supplied story settings, pace each beat to its scene duration and make the ending fit the loop. The idea should make sense at a glance from across the street. Treat the seed as inspiration and change the subject or action. Use the supplied date, season, and time for mood, without assuming a movable holiday falls on the given day. Avoid text inside the scene, strobe effects, brands, and existing game characters. Return only plain text, at most 220 characters total. ' + format
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({ seed: input.seed, category: seedCategories.get(input.seed), ...context, story: story ?? undefined })
+            }
+          ],
+          temperature: 0.85,
+          max_tokens: 100
+        });
+      } catch (error) {
+        // Release only this failed inference. Duplicate releases are harmless.
+        // Completed calls with unusable output still count toward the cost cap.
+        if (reservationToken) await budget.fetch('https://budget.internal/release/' + reservationToken, { method: 'POST' });
+        throw error;
+      }
       const content = result.response ?? result.choices?.[0]?.message?.content;
       const idea = typeof content === 'string' ? content.trim().replace(/^["“]|["”]$/g, '').replace(/\s+/g, ' ') : '';
       if (!idea || idea.length > 280 || idea.includes('```') || seedCategories.has(idea)) {
