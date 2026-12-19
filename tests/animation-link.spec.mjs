@@ -62,3 +62,15 @@ test('accepts a compact 120-frame story and rejects overflow', async ({ page }) 
   await page.goto(editor + fragment(sample('H6811', 121)));
   await expect(page.locator('#link-dialog')).toContainText('Could not open');
 });
+
+test('existing transport automatically dispatches named compact and literal animations',async({page})=>{
+  const data=sample('H6811',8);
+  for(const animation of [
+    {...data.animation,format:'netlight-studio-animation',version:1},
+    {format:'netlight-studio-animation',version:2,palette:{A:'#FFFFFF'},frameCount:8,background:[],sprites:{dot:['A']},tracks:[{from:1,to:8,keys:[[1,1,1,'dot']]}]}
+  ]) {
+    await page.goto(editor+fragment({...data,animation}));
+    await expect(page.locator('#link-dialog')).toContainText('8 frames');
+    await expect(page.locator('#link-save')).toBeVisible();
+  }
+});

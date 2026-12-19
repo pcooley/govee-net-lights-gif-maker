@@ -19,8 +19,8 @@ and the same resolved settings. Tokenizer: `o200k_base`, js-tiktoken 1.0.21.
 
 Median per-example response-token reduction is 80.7%. Longer cases also reduce
 total tokens, but the three short examples cost more total tokens because the
-v2 instructions and schema are larger. Keep standard prompts as the default;
-compact is experimental and particularly useful for long/repetitive scenes.
+v2 instructions and schema are larger. The amended product requirement enables automatic compact prompts, especially
+useful for long/repetitive scenes; this is not evidence of live-provider quality.
 Further prompt simplification should preserve an unambiguous contract.
 
 Run `node scripts/benchmark-compact.mjs /absolute/path/to/js-tiktoken/dist/index.js`
@@ -33,9 +33,8 @@ inputs are the committed fixture builders and current prompt builder.
 There were no live provider trials in this study. Generation time, first-pass
 validity, response truncation, repair attempts, and AI-generated visual quality
 are **not measured**. Authored fixture validity does not substitute for those
-metrics. The 30% response-size target is met on these fixtures only; the overall
-rollout gate remains unmet. See the contract's live evaluation protocol before
-making compact the default. Physical H6811 import and playback remain pending.
+metrics. The 30% response-size target is met on these fixtures only; live-provider
+quality remains unmeasured. See the contract's live evaluation protocol for follow-up. Physical H6811 import and playback remain pending.
 
 Existing v1 links, still images, and saved projects are regression tested. V2
 return links remain deferred; file import and direct transfer have separate

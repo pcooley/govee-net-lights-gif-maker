@@ -121,6 +121,22 @@ test('literal v1 and still-image import remain unchanged; compact prompts use on
   assert(p.includes('"version"'));assert(p.includes('"const": 2'));assert(p.includes('"maxProperties": 3'));assert(!p.includes('Fill in every frame explicitly'));assert(!p.includes('Redraw changing pixels in every frame'));assert(!p.includes('"frames":'));
   assert(p.includes('Frames 1–20'));assert(p.includes('4 frames per second'));
   assert(p.includes('Sprite dots are transparent unless'));assert(!p.includes('A dot turns an LED off.'));
-  const literal=context.chatArtPrompt('Snow',20,4,'',{...plan,format:'literal'});assert(literal.includes('Fill in every frame explicitly'));assert(literal.includes('"frames":'));
+  const literal=context.chatArtPrompt('Snow',20,4,'',{...plan,format:'literal'},1);assert(literal.includes('Fill in every frame explicitly'));assert(literal.includes('"frames":'));
   const still=context.chatArtPrompt('Snow',1,4,'',plan);assert(!still.includes('"version"'));assert(still.includes('"rows"'));
+});
+
+test('automatic dispatch and lossless current writer preserve old and edited timelines',()=>{
+  const legacy={palette:{A:'#FFFFFF'},background:[],frames:[[[1,1,'A']],[],[[2,1,'A']]]};
+  const pixels=load(legacy);
+  for(const art of [legacy,{format:'netlight-studio-animation',version:1,...legacy}]) assert.deepEqual(load(art),pixels);
+  const written=normalize(context.writeAnimationArt(pixels,40,12));
+  assert.equal(written.format,'netlight-studio-animation');assert.equal(written.version,2);assert.deepEqual(load(written),pixels);
+  const older=normalize(context.writeAnimationArt(pixels,40,12,true));assert(!('version' in older));assert.deepEqual(load(older),pixels);
+  for(const header of [{format:'other',version:2},{format:'netlight-studio-animation'},{version:'2'},{version:99},{version:1}]) assert.throws(()=>load({...legacy,...header}));
+  const edited=pixels.map(f=>f.slice());edited[0][100]=0xFF0000;
+  assert.deepEqual(load(normalize(context.writeAnimationArt(edited,40,12))),edited);
+  const dense=Array.from({length:120},(_,i)=>Array.from({length:480},(_,j)=>(j+i)%121===0?0xFFFFFF:0));
+  assert.deepEqual(load(normalize(context.writeAnimationArt(dense,40,12))),dense);
+  const still=normalize(context.writeAnimationArt([pixels[0]],40,12));assert.equal(still.version,1);assert.deepEqual(load(still),[pixels[0]]);
+  assert.throws(()=>context.writeAnimationArt([Array.from({length:480},(_,i)=>i)],40,12),/project JSON/);
 });

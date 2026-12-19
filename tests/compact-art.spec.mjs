@@ -15,7 +15,6 @@ async function prompt(page){
   await page.getByLabel('What should appear and how should it move?').fill('A snowman waves as a fox passes');
   await page.locator('#advanced > summary').click();
   await page.locator('#technical > summary').click();
-  await page.getByLabel('AI response format').selectOption('compact');
   await page.getByRole('button',{name:'Copy AI prompt',exact:true}).click();
 }
 async function check(page,art){
@@ -26,22 +25,15 @@ async function gif(page){
   const waiting=page.waitForEvent('download');await page.getByRole('button',{name:'Export GIF',exact:true}).click();
   return parseGIF(Uint8Array.from(await readFile(await(await waiting).path())).buffer);
 }
-test('compact prompts are opt-in, persist in projects, and reset to the standard format',async({page})=>{
-  await expect(page.locator('#advanced')).not.toHaveAttribute('open','');
-  await expect(page.getByLabel('AI response format')).toBeHidden();
+test('current prompts are automatic without a version selector',async({page})=>{
+  await expect(page.getByLabel('AI response format')).toHaveCount(0);
   await prompt(page);
-  await expect(page.locator('#built-prompt')).toHaveValue(/Use animation interchange version 2/);
+  await expect(page.locator('#built-prompt')).toHaveValue(/netlight-studio-animation/);
   const text=await page.locator('#built-prompt').inputValue();
-  expect(text).not.toContain('Fill in every frame explicitly');expect(text).not.toContain('"frames":');
-  expect(text).toContain('"tracks":');
-  await page.reload();
-  await expect(page.locator('#advanced')).not.toHaveAttribute('open','');
-  await page.locator('#advanced > summary').click();await page.locator('#technical > summary').click();
-  await expect(page.getByLabel('AI response format')).toHaveValue('compact');
+  expect(text).not.toContain('Fill in every frame explicitly');expect(text).toContain('"tracks":');
   await page.getByRole('button',{name:'Restore automatic settings'}).click();
-  await expect(page.getByLabel('AI response format')).toHaveValue('literal');
   await page.getByRole('button',{name:'Copy AI prompt',exact:true}).click();
-  await expect(page.locator('#built-prompt')).toHaveValue(/Fill in every frame explicitly/);
+  await expect(page.locator('#built-prompt')).toHaveValue(/netlight-studio-animation/);
 });
 test('compact import supports append, replace, undo and repair without damaging the timeline',async({page})=>{
   await prompt(page);
@@ -83,4 +75,21 @@ test('90-frame cut imports and exports the same GIF pixels and timing as literal
   await page.getByRole('button',{name:'Remove existing frames and import'}).click();
   const literal=decompressFrames(await gif(page),true);
   expect(compactFrames.map(f=>({dims:f.dims,delay:f.delay,patch:[...f.patch]}))).toEqual(literal.map(f=>({dims:f.dims,delay:f.delay,patch:[...f.patch]})));
+});
+
+test('animation export uses edited pixels and current headers, with an older-app option',async({page})=>{
+  await prompt(page);await check(page,walking.expected(40,12));
+  await page.getByRole('button',{name:'Remove existing frames and import'}).click();
+  await page.evaluate(()=>{frames[0][0]=0xFF0000;});
+  const expected=await page.evaluate(()=>frames);
+  for(const [id,canonical] of [['animation-json-export',true],['animation-legacy-export',false]]) {
+    await page.locator('#export-options > summary').click();
+    const waiting=page.waitForEvent('download');await page.locator('#'+id).click();
+    const art=JSON.parse(await readFile(await(await waiting).path(),'utf8'));
+    expect(art.format).toBe(canonical?'netlight-studio-animation':undefined);
+    expect(await page.evaluate(a=>loadPromptArt(JSON.stringify(a)),art)).toEqual(expected);
+  }
+  await check(page,{format:'netlight-studio-animation',version:99});
+  await expect(page.locator('#import-feedback')).toContainText('Update Netlight Studio');
+  expect(await page.evaluate(()=>frames)).toEqual(expected);
 });

@@ -322,7 +322,7 @@ function renderRecentProjects(saved = catalog) {
   actions.append(
     new Option('New project', 'new'),
     new Option('Download project JSON', 'download'),
-    new Option('Download legacy JSON (v1)', 'legacy'),
+    new Option('Download project for older apps', 'legacy'),
     new Option('Import project JSON', 'import')
   );
   if (storageAvailable && navigator.storage?.persist) actions.append(new Option('Request persistent storage', 'persist'));
@@ -1581,6 +1581,17 @@ exportOptions.addEventListener('keydown', event => {
   exportOptions.open = false;
   exportOptionsToggle.focus();
 });
+
+for (const [id, olderApps] of [['animation-json-export', false], ['animation-legacy-export', true]]) {
+  $(id).addEventListener('click', () => {
+    try {
+      const art = writeAnimationArt(frames, WIDTH, HEIGHT, olderApps);
+      downloadFile(new Blob([JSON.stringify(art)], { type: 'application/json' }), gifFilename().replace(/\.gif$/, '-animation.json'));
+      exportOptions.open = false;
+      announce('Downloaded animation JSON.');
+    } catch (error) { announce(error.message); }
+  });
+}
 
 $('social-export').addEventListener('click', () => {
   exportOptions.open = false;

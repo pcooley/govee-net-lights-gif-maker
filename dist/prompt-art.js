@@ -1,5 +1,10 @@
 'use strict';
 
+const ANIMATION_FORMAT = 'netlight-studio-animation';
+const ANIMATION_WRITE_VERSION = 2;
+// Legacy frames can be much larger than compact recipes. Keep separate, bounded readers.
+const LEGACY_ART_LIMITS = Object.freeze({ bytes: 4000000, runs: 65536, pixels: 1000000, expanded: 240000 });
+
 function promptArtSchema(frameCount, cap = 12) {
   const properties = {
     palette: {
@@ -44,13 +49,13 @@ function promptArtSchema(frameCount, cap = 12) {
   return schema;
 }
 
-function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = '', plan) {
+function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = '', plan, writerVersion = ANIMATION_WRITE_VERSION) {
   if (plan && frameCount > 1) {
     frameCount = plan.total;
     frameRate = plan.rate;
   }
   const animated = frameCount > 1;
-  const compact = animated && plan?.format === 'compact';
+  const compact = animated && writerVersion === 2 && !linkBase;
   const directions = animated ? [
     'Create a looping pixel-art animation with exactly ' + frameCount + ' frames for a Govee ' + modelId + ' LED display. The ' + gridLabel() + ' display plays at ' + frameRate + ' frames per second.',
     'Draw horizontal runs as [x,y,"pixels"], measured from the top-left at (0,0). For example, [5,3,"AA.B"] draws four pixels starting at column 5, row 3.',
@@ -80,11 +85,12 @@ function chatArtPrompt(description, frameCount = 1, frameRate = 6, linkBase = ''
   if (compact) {
     // Replace literal-frame instructions rather than mixing two contracts.
     directions.splice(1, 1);
+    for (let i = directions.length - 1; i >= 0; i--) if (directions[i].startsWith('Put static art in') || directions[i].startsWith('If it helps the scene')) directions.splice(i, 1);
     const redraw = directions.findIndex(line => line.startsWith('Only pixels identical'));
     if (redraw >= 0) directions[redraw] = 'Only pixels identical throughout the story belong in background. Use sprites and tracks for everything that changes. Clip characters; wrap only looping scenery.';
     for (let i = 0; i < directions.length; i++) directions[i] = directions[i].replace('Redraw changing pixels in every frame.', 'Describe changing pixels with sprite tracks.');
     directions.push(
-      'Use animation interchange version 2. Define rectangular sprite rows once, then reuse them in tracks. Do not enumerate frames or add a frames field.',
+      'Use format "netlight-studio-animation" and numeric version 2. Define rectangular sprite rows once, then reuse them in tracks. Do not enumerate frames or add a frames field.',
       'background contains static [x,y,"pixels"] runs. Sprite dots are transparent by default; transparent:false makes dots erase to off. Later tracks paint over earlier tracks. Each frame starts fresh from background.',
       'Track from/to are 1-based inclusive active frames. keys are [frame,x,y,"spriteName"], strictly increasing, starting at from. Coordinates are integer top-left positions and may be off-screen; the renderer clips automatically.',
       'interpolation defaults to step: hold each key until the next. linear interpolates x/y with Math.round (half toward positive infinity). Sprite poses always switch exactly at key frames. After the final key, hold until to. Missing active ranges show no object.',
@@ -149,15 +155,39 @@ function findMissingFrameBracket(input) {
 }
 
 function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
+  if (new TextEncoder().encode(input).length > LEGACY_ART_LIMITS.bytes) throw new Error('Animation JSON exceeds the 4 MB input limit.');
   const trimmed = input.trim();
   const fenced = findFencedJson(trimmed);
   const cleaned = fenced?.standalone ? fenced.payload : trimmed;
   const art = JSON.parse(cleaned);
-  if (art && Object.hasOwn(art, 'version')) {
-    if (art.version !== 2) throw new Error('Unsupported animation version. Use compact version 2 or the original unversioned palette/background/frames format.');
+  const version = identifyAnimationVersion(art);
+  if (version === 2) {
     if (new TextEncoder().encode(cleaned).length > COMPACT_LIMITS.bytes) throw new Error('Compact v2 $: input exceeds 256 KiB.');
     return renderCompactArt(art, width, height);
   }
+  return readLegacyArt(art, width, height);
+}
+
+function identifyAnimationVersion(art) {
+  if (!art || typeof art !== 'object' || Array.isArray(art)) throw Error('Choose a complete animation JSON object.');
+  const named = Object.hasOwn(art, 'format'), versioned = Object.hasOwn(art, 'version');
+  if (art.format === 'netlight-studio-project' || Object.hasOwn(art, 'project') && Object.hasOwn(art, 'model')) {
+    throw Error('This is a project backup. Use Recent projects → Import project JSON.');
+  }
+  if (named && art.format !== ANIMATION_FORMAT) throw Error('Unsupported animation format. Update Netlight Studio or choose an animation JSON file.');
+  if (named && !versioned) throw Error('The animation format is missing its version. Ask your AI to include the complete format header.');
+  if (versioned) {
+    if (!Number.isInteger(art.version) || ![1, 2].includes(art.version) || art.version === 1 && !named) {
+      throw Error('Unsupported animation version. Update Netlight Studio and try again; your current project is unchanged.');
+    }
+    if (art.version === 1 && (!art.palette || Object.hasOwn(art, 'frames') === Object.hasOwn(art, 'rows') || Object.keys(art).some(key => !['format','version','palette','background','frames','rows'].includes(key)))) throw Error('Animation data must contain a palette and exactly one of frames or rows.');
+    return art.version;
+  }
+  if (!art.palette || Object.hasOwn(art, 'frames') === Object.hasOwn(art, 'rows')) throw Error('Pixel data must include a palette and either frames or rows.');
+  return 1;
+}
+
+function readLegacyArt(art, width, height) {
   if (!art?.palette || Array.isArray(art.palette) || typeof art.palette !== 'object') {
     throw new Error('Pixel data must include a color palette.');
   }
@@ -184,10 +214,13 @@ function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
   if (!Array.isArray(art.frames) || art.frames.length < 2 || art.frames.length > LIMIT) {
     throw new Error('An animation must contain 2 to ' + LIMIT + ' frames.');
   }
+  if (width * height * art.frames.length > LEGACY_ART_LIMITS.expanded) throw Error('Animation exceeds the expanded pixel limit.');
+  let runCount = 0, runPixels = 0;
 
   function drawRuns(frame, runs, label) {
     if (!Array.isArray(runs)) throw new Error(label + ' must contain an array of pixel runs.');
     for (const [index, run] of runs.entries()) {
+      if (++runCount > LEGACY_ART_LIMITS.runs) throw Error('Legacy animation exceeds the 65536-run limit.');
       if (!Array.isArray(run) || run.length !== 3) {
         throw new Error(label + ', run ' + (index + 1) + ' must be a [x, y, "pixels"] array.');
       }
@@ -196,6 +229,8 @@ function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
           typeof pixels !== 'string' || !/^[.A-L]+$/.test(pixels) || x + pixels.length > width) {
         throw new Error(label + ' has an invalid run. Use dots or A–L and stay inside the ' + (width + ' × ' + height) + ' display.');
       }
+      runPixels += pixels.length;
+      if (runPixels > LEGACY_ART_LIMITS.pixels) throw Error('Legacy animation exceeds the 1000000 run-pixel limit.');
       for (let i = 0; i < pixels.length; i++) frame[y * width + x + i] = getColor(pixels[i]);
     }
     return frame;
@@ -203,4 +238,62 @@ function loadPromptArt(input, width = WIDTH, height = HEIGHT) {
 
   const background = drawRuns(Array(width * height).fill(0), art.background, 'The background');
   return art.frames.map((runs, index) => drawRuns(background.slice(), runs, 'Frame ' + (index + 1)));
+}
+
+// Export the highest supported lossless representation that fits its budgets.
+// Dense edited timelines may need the literal reader; never discard colors/frames.
+function writeAnimationArt(frames, width, height, olderApps = false) {
+  if (!Array.isArray(frames) || !frames.length || frames.length > 120 ||
+      frames.some(frame => !Array.isArray(frame) || frame.length !== width * height ||
+        frame.some(color => !Number.isInteger(color) || color < 0 || color > 0xFFFFFF))) throw Error('Cannot export an invalid timeline.');
+  const palette = {}, letters = new Map([[0, '.']]);
+  for (const frame of frames) for (const color of frame) if (!letters.has(color)) {
+    if (letters.size > 12) throw Error('Animation JSON supports up to 12 colors. Download project JSON to preserve this full-color project.');
+    const key = String.fromCharCode(64 + letters.size);
+    letters.set(color, key); palette[key] = '#' + color.toString(16).padStart(6, '0');
+  }
+  const grids = frames.map(frame => frame.map(color => letters.get(color)));
+  const shared = grids[0].map((pixel, i) => grids.every(frame => frame[i] === pixel) ? pixel : '.');
+  const runs = grid => {
+    const result = [];
+    for (let y = 0; y < height; y++) {
+      const row = grid.slice(y * width, (y + 1) * width).join('');
+      for (const match of row.matchAll(/[^.]+/g)) result.push([match.index, y, match[0]]);
+    }
+    return result;
+  };
+  const variable = grids.map(frame => frame.map((pixel, i) => shared[i] !== '.' ? '.' : pixel));
+  const literal = frames.length === 1 ? { palette, rows: grids[0].join('').match(new RegExp('.{' + width + '}', 'g')) } :
+    { palette, background: runs(shared), frames: variable.map(runs) };
+  if (olderApps) return literal;
+  if (frames.length > 1) {
+    const recipe = { format: ANIMATION_FORMAT, version: 2, palette, frameCount: frames.length, background: runs(shared), sprites: {}, tracks: [] };
+    const names = new Map();
+    let active;
+    variable.forEach((frame, i) => {
+      const points = frame.flatMap((p, index) => p === '.' ? [] : [index]);
+      if (!points.length) { active = null; return; }
+      const xs = points.map(p => p % width), ys = points.map(p => Math.floor(p / width));
+      const x = Math.min(...xs), y = Math.min(...ys), right = Math.max(...xs), bottom = Math.max(...ys);
+      const rows = [];
+      for (let sy = y; sy <= bottom; sy++) rows.push(frame.slice(sy * width + x, sy * width + right + 1).join(''));
+      const signature = rows.join('\n');
+      if (!names.has(signature)) {
+        const key = 'pose' + names.size; names.set(signature, key); recipe.sprites[key] = rows;
+      }
+      const key = [i + 1, x, y, names.get(signature)];
+      if (!active) { active = { from: i + 1, to: i + 1, keys: [key] }; recipe.tracks.push(active); }
+      else {
+        const previous = active.keys.at(-1);
+        if (key.slice(1).some((value, j) => value !== previous[j + 1])) active.keys.push(key);
+        active.to = i + 1;
+      }
+    });
+    try { renderCompactArt(recipe, width, height); return recipe; } catch {
+      // The literal adapter preserves timelines that exceed sprite/recipe budgets.
+    }
+  }
+  const result = { format: ANIMATION_FORMAT, version: 1, ...literal };
+  loadPromptArt(JSON.stringify(result), width, height);
+  return result;
 }
