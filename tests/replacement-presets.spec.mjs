@@ -16,7 +16,7 @@ for (const [model, width] of [['H6811', 40], ['H6810', 20]]) {
   test(`previews and exports all ten replacement presets on ${model}`, async ({ page }) => {
     await page.route(/^https?:/, route => route.abort());
     await page.goto(editorUrl);
-    await page.getByLabel('Net light model').selectOption(model);
+    await page.getByLabel('Your Govee lights').selectOption(model);
     await page.getByRole('button', { name: 'Browse presets' }).click();
     const category = page.locator('#preset-category');
     const preview = page.locator('#preset-preview');

@@ -26,7 +26,7 @@ test('defaults to H6811 and keeps each model’s timeline and draft across visit
     localStorage.setItem(key, JSON.stringify({ frames: [legacyFrame, legacyFrame], fps: 4 }));
   });
   await page.goto(editorUrl);
-  const selector = page.getByLabel('Net light model');
+  const selector = page.getByLabel('Your Govee lights');
   const count = page.locator('#frame-count');
   const canvas = page.locator('#canvas');
   const prompt = page.getByLabel('What should appear and how should it move?');
@@ -81,13 +81,13 @@ test('preset and scrolling previews and downloads use the selected layout', asyn
   await page.goto(editorUrl);
   await page.getByRole('button', { name: 'Browse presets' }).click();
   await expect(page.locator('#preset-preview')).toHaveAttribute('width', '400');
-  await page.getByLabel('Net light model').selectOption('H6810');
+  await page.getByLabel('Your Govee lights').selectOption('H6810');
   await expect(page.locator('#preset-preview')).toHaveAttribute('width', '200');
   await exportGif(page, page.locator('#preset-download'), 20);
   await page.getByRole('button', { name: 'Scrolling text', exact: true }).click();
   await expect(page.locator('#scroll-canvas')).toHaveAttribute('width', '400');
   await exportGif(page, page.locator('#scroll-download'), 20);
-  await page.getByLabel('Net light model').selectOption('H6811');
+  await page.getByLabel('Your Govee lights').selectOption('H6811');
   await expect(page.locator('#scroll-canvas')).toHaveAttribute('width', '800');
   await exportGif(page, page.locator('#scroll-download'), 40);
 });

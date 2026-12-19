@@ -10,7 +10,7 @@ const savedProjects = page => page.evaluate(async () => {
 test('recalls separate edits by filename, local time, and model', async ({ page }) => {
   await page.goto(editorUrl);
   const projects = page.getByLabel('Recent projects');
-  const model = page.getByLabel('Net light model');
+  const model = page.getByLabel('Your Govee lights');
   const frameCount = page.locator('#frame-count');
   await projects.selectOption('new');
   await page.getByRole('button', { name: 'Blank frame' }).click();
@@ -89,7 +89,7 @@ test('cancels or deletes a chosen saved project from Recent projects', async ({ 
 
   await projects.selectOption('new');
   const first = (await saved()).active.H6811;
-  await page.getByLabel('Net light model').selectOption('H6810');
+  await page.getByLabel('Your Govee lights').selectOption('H6810');
   await projects.selectOption('new');
   await page.getByRole('button', { name: 'Blank frame' }).click();
   const current = (await saved()).active.H6810;
@@ -125,7 +125,7 @@ test('cancels or deletes a chosen saved project from Recent projects', async ({ 
 test('shares an editable project across browser contexts', async ({ page, browser }) => {
   await page.goto(editorUrl);
   const projects = page.getByLabel('Recent projects');
-  await page.getByLabel('Net light model').selectOption('H6810');
+  await page.getByLabel('Your Govee lights').selectOption('H6810');
   await projects.selectOption('new');
   await page.getByRole('button', { name: 'Blank frame' }).click();
   await page.locator('#speed').selectOption('4');
@@ -156,11 +156,11 @@ test('shares an editable project across browser contexts', async ({ page, browse
     await (await picker).setFiles([]);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
-    await expect(target.getByLabel('Net light model')).toHaveValue('H6811');
+    await expect(target.getByLabel('Your Govee lights')).toHaveValue('H6811');
 
     await importFile(file);
     await expect(status).toContainText('Imported');
-    await expect(target.getByLabel('Net light model')).toHaveValue('H6810');
+    await expect(target.getByLabel('Your Govee lights')).toHaveValue('H6810');
     await expect(target.locator('#frame-count')).toHaveText('2 frames');
     await expect(target.locator('#speed')).toHaveValue('4');
     await importFile(file);
