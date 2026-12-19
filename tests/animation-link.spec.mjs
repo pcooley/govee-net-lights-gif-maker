@@ -74,3 +74,10 @@ test('existing transport automatically dispatches named compact and literal anim
     await expect(page.locator('#link-save')).toBeVisible();
   }
 });
+
+test('future animation headers in existing links request an update without saving',async({page})=>{
+  const data=sample('H6811',8);data.animation={...data.animation,format:'netlight-studio-animation',version:99};
+  await page.goto(editor+fragment(data));
+  await expect(page.locator('#link-dialog')).toContainText('Update Netlight Studio');
+  await expect(page.locator('#link-save')).toBeHidden();
+});

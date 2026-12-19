@@ -114,8 +114,9 @@ function setupAnimationLinks() {
       index = 0;
       drawFrame();
       preview.hidden = playButton.hidden = saveButton.hidden = false;
-    } catch {
+    } catch (error) {
       if (request !== generation) return;
+      if (error.message.startsWith('Unsupported animation')) { details.textContent = error.message; return; }
       details.textContent = 'Could not open this animation. Close this preview and paste the JSON into Create with AI.';
     }
   }
