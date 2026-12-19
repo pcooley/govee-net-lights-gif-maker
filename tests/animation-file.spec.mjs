@@ -96,6 +96,8 @@ test('keyboard file selection works at mobile width and file-delivery prompts ke
  await page.locator('#animation-file').focus();const chooser=page.waitForEvent('filechooser');await page.locator('#animation-file').press('Enter');
  await(await chooser).setFiles(new URL('../docs/fixtures/compact/walking.json',import.meta.url).pathname);
  await expect(page.locator('#review-summary')).toContainText('20 valid frames');
+ expect((await page.locator('#animation-file').boundingBox()).height).toBeGreaterThanOrEqual(44);
+ await choose(page,simple,'a'.repeat(200)+'.json');await expect(page.locator('#review-summary')).toContainText('2 valid frames');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.getByLabel('What should appear and how should it move?',{exact:true}).fill('A waving snowman');
  await page.locator('#advanced > summary').click();await page.locator('#technical > summary').click();
