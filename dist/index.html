@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="stylesheet" href="studio.css">
 <script defer src="gif.js"></script>
+<script defer src="compact-art.js"></script>
 <script defer src="prompt-art.js"></script>
 <script defer src="prompt-ideas.js"></script>
 <script defer src="presets.js"></script>
@@ -199,6 +200,8 @@
       <details class="export-options" id="export-options">
         <summary class="button compact" aria-label="More export options" title="More export options"><span aria-hidden="true">▾</span></summary>
         <div class="export-options-panel">
+          <button class="button compact" id="animation-json-export" type="button">Download animation JSON</button>
+          <button class="button compact" id="animation-legacy-export" type="button">Animation JSON for older apps</button>
           <button class="button compact" id="social-export" type="button">Download high-res GIF for social media</button>
         </div>
       </details>

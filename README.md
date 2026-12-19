@@ -48,7 +48,7 @@ The editor exports native-size GIFs for the following profiles. Physical playbac
 
 ### Browser projects and backups
 
-Recent projects belong to this browser profile and site. Use **Download project JSON** to back up a project or move it to another browser. Choose **Download legacy JSON (v1)** for older Studio versions. The import menu accepts both versions. Project files include drafts and pasted AI responses, so review them before sharing.
+Recent projects belong to this browser profile and site. Use **Download project JSON** to back up a project or move it to another browser. Choose **Download project for older apps** for older Studio versions. The import menu accepts both versions. Project files include drafts and pasted AI responses, so review them before sharing.
 
 Studio saves projects individually in IndexedDB and estimates their combined size in the footer, including draft text but excluding database overhead and old backups. The 50 MB reminder never deletes projects. **Request persistent storage** asks the browser to protect site data from automatic eviction. It cannot protect against clearing site data or losing the device. If saving fails, download the current project before leaving.
 
@@ -61,3 +61,12 @@ Project file v2 stores the timeline in the frames field as codec v1. Color zero 
 Edit `dist/robots.txt` and `dist/sitemap.xml` together. Only the public homepage belongs in the sitemap. The API exclusion is advisory and does not replace Worker controls. Leave Cloudflare AI preferences unchanged. Run `python3 scripts/check-discovery.py` locally or append a preview URL to check HTTP responses. Preview files must reference production. The tag workflow also checks https://netlightstudio.com/ after deployment. If the live rules conflict, compare the served file with the release asset and check Cloudflare managed robots settings before changing policy. To roll back, revert the discovery change and release the tested revision.
 
 The inspiration model decision and failed-call allowance handling are recorded in [AI inspiration model review](docs/ai-inspiration-model.md).
+
+### Experimental compact AI animations
+
+Animation prompts automatically use the current compact sprite format. Existing
+literal animations and preview compact files still import without choosing a
+version. Under export options, **Download animation JSON** preserves the edited
+timeline using the newest lossless supported representation. **Animation JSON
+for older apps** is optional. Project backups remain separate. See the
+[format contract, limits, and examples](docs/compact-animation-v2.md).

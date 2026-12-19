@@ -1,0 +1,273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "palette": {
+      "type": "object",
+      "maxProperties": 12,
+      "propertyNames": {
+        "minLength": 1,
+        "maxLength": 1,
+        "pattern": "^[A-L]$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 7,
+        "maxLength": 7,
+        "pattern": "^#[0-9A-Fa-f]{6}$"
+      }
+    },
+    "frameCount": {
+      "const": 120
+    },
+    "background": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 39
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 11
+          },
+          {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[.A-L]+$(?![\\s\\S])"
+          }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+      },
+      "minItems": 0,
+      "maxItems": 16384
+    },
+    "sprites": {
+      "type": "object",
+      "maxProperties": 64,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^[.A-L]+$(?![\\s\\S])"
+        },
+        "minItems": 1,
+        "maxItems": 96
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 120
+                },
+                {
+                  "type": "integer",
+                  "minimum": -4096,
+                  "maximum": 4096
+                },
+                {
+                  "type": "integer",
+                  "minimum": -4096,
+                  "maximum": 4096
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
+                }
+              ],
+              "items": false,
+              "minItems": 4,
+              "maxItems": 4
+            },
+            "minItems": 1,
+            "maxItems": 120
+          },
+          "interpolation": {
+            "enum": [
+              "step",
+              "linear"
+            ]
+          },
+          "transparent": {
+            "type": "boolean"
+          },
+          "wrap": {
+            "enum": [
+              "none",
+              "x",
+              "y",
+              "both"
+            ]
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
+          },
+          "mirror": {
+            "type": "boolean"
+          },
+          "turn": {
+            "enum": [
+              0,
+              90,
+              180,
+              270
+            ]
+          },
+          "period": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "keys"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 128
+    },
+    "groups": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$(?![\\s\\S])"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 120
+                },
+                {
+                  "type": "integer",
+                  "minimum": -4096,
+                  "maximum": 4096
+                },
+                {
+                  "type": "integer",
+                  "minimum": -4096,
+                  "maximum": 4096
+                }
+              ],
+              "items": false,
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "minItems": 1,
+            "maxItems": 120
+          },
+          "interpolation": {
+            "enum": [
+              "step",
+              "linear"
+            ]
+          }
+        },
+        "required": [
+          "keys"
+        ]
+      }
+    },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 120
+              },
+              {
+                "type": "integer",
+                "minimum": -4096,
+                "maximum": 4096
+              },
+              {
+                "type": "integer",
+                "minimum": -4096,
+                "maximum": 4096
+              }
+            ],
+            "items": false,
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "minItems": 1,
+          "maxItems": 120
+        },
+        "interpolation": {
+          "enum": [
+            "step",
+            "linear"
+          ]
+        }
+      },
+      "required": [
+        "keys"
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "palette",
+    "frameCount",
+    "background",
+    "sprites",
+    "tracks"
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "version": 2,
+  "palette": {
+    "A": "#FFFFFF",
+    "B": "#F13B2A",
+    "C": "#77CCFF",
+    "D": "#FFB34D"
+  },
+  "frameCount": 20,
+  "background": [],
+  "sprites": {
+    "walk": [
+      ".AA.",
+      ".AA.",
+      "AAAA",
+      "A..A"
+    ],
+    "stride": [
+      ".AA.",
+      ".AA.",
+      "AAAA",
+      ".AA."
+    ]
+  },
+  "tracks": [
+    {
+      "from": 1,
+      "to": 20,
+      "keys": [
+        [
+          1,
+          0,
+          5,
+          "walk"
+        ],
+        [
+          3,
+          0,
+          5,
+          "stride"
+        ]
+      ],
+      "period": 4,
+      "group": "travel"
+    }
+  ],
+  "groups": {
+    "travel": {
+      "keys": [
+        [
+          1,
+          -4,
+          0
+        ],
+        [
+          20,
+          40,
+          0
+        ]
+      ],
+      "interpolation": "linear"
+    }
+  }
+}

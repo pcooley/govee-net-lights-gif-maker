@@ -322,7 +322,7 @@ function renderRecentProjects(saved = catalog) {
   actions.append(
     new Option('New project', 'new'),
     new Option('Download project JSON', 'download'),
-    new Option('Download legacy JSON (v1)', 'legacy'),
+    new Option('Download project for older apps', 'legacy'),
     new Option('Import project JSON', 'import')
   );
   if (storageAvailable && navigator.storage?.persist) actions.append(new Option('Request persistent storage', 'persist'));
@@ -1345,6 +1345,7 @@ function checkArtResponse(extractBlock = false) {
         ? 'Exact JSON parser error (positions refer to the checked payload after trimming whitespace and any outer fence): ' + error.message
         : 'Netlight Studio validation error: ' + error.message,
       frameHint,
+      'If the response uses compact version 2, keep version:2 and correct its sprites, track references, and 1-based inclusive key frames. Do not replace tracks with a frames field. Use only the supported declarative operations.',
       'Use the original schema and check that every pixel fits the ' + gridLabel() + ' grid for the Govee ' + modelId + '.',
       'Parse the exact corrected payload and check its structure, frame count, and pixel bounds. Return the complete JSON object in a single fenced JSON code block with no text outside it.'
     ].filter(Boolean).join('\n');
@@ -1580,6 +1581,17 @@ exportOptions.addEventListener('keydown', event => {
   exportOptions.open = false;
   exportOptionsToggle.focus();
 });
+
+for (const [id, olderApps] of [['animation-json-export', false], ['animation-legacy-export', true]]) {
+  $(id).addEventListener('click', () => {
+    try {
+      const art = writeAnimationArt(frames, WIDTH, HEIGHT, olderApps);
+      downloadFile(new Blob([JSON.stringify(art)], { type: 'application/json' }), gifFilename().replace(/\.gif$/, '-animation.json'));
+      exportOptions.open = false;
+      announce('Downloaded animation JSON.');
+    } catch (error) { announce(error.message); }
+  });
+}
 
 $('social-export').addEventListener('click', () => {
   exportOptions.open = false;
