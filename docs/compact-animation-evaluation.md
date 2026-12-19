@@ -11,11 +11,11 @@ and the same resolved settings. Tokenizer: `o200k_base`, js-tiktoken 1.0.21.
 
 | Fixture | Frames | v1 bytes | v2 bytes | v1 response tokens | v2 response tokens | v1 prompt + response | v2 prompt + response |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Sled | 20 | 845 | 406 | 441 | 147 | 1399 | 2574 |
-| Walking poses | 20 | 1087 | 375 | 619 | 143 | 1577 | 2570 |
-| Static logo and subject | 24 | 1358 | 364 | 784 | 151 | 1744 | 2580 |
-| Snowman/fox cut | 90 | 6585 | 413 | 3868 | 164 | 4830 | 2595 |
-| Camera pan | 120 | 18402 | 564 | 10905 | 228 | 11864 | 2656 |
+| Sled | 20 | 845 | 406 | 441 | 147 | 1399 | 2590 |
+| Walking poses | 20 | 1087 | 375 | 619 | 143 | 1577 | 2586 |
+| Static logo and subject | 24 | 1358 | 364 | 784 | 151 | 1744 | 2596 |
+| Snowman/fox cut | 90 | 6585 | 413 | 3868 | 164 | 4830 | 2611 |
+| Camera pan | 120 | 18402 | 564 | 10905 | 228 | 11864 | 2672 |
 
 Median per-example response-token reduction is 80.7%. Longer cases also reduce
 total tokens, but the three short examples cost more total tokens because the

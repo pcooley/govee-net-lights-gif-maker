@@ -10,6 +10,8 @@
       "type": "object",
       "maxProperties": 12,
       "propertyNames": {
+        "minLength": 1,
+        "maxLength": 1,
         "pattern": "^[A-L]$"
       },
       "additionalProperties": {

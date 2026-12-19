@@ -16,7 +16,7 @@ function compactArtSchema(frameCount, width, height, cap = 12) {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     ...object({
       version: { const: 2 },
-      palette: { type: 'object', maxProperties: cap, propertyNames: { pattern: '^[A-L]$' },
+      palette: { type: 'object', maxProperties: cap, propertyNames: { minLength: 1, maxLength: 1, pattern: '^[A-L]$' },
         additionalProperties: { type: 'string', minLength: 7, maxLength: 7, pattern: '^#[0-9A-Fa-f]{6}$' } },
       frameCount: { const: frameCount },
       background: array(tuple([integer(0, width - 1), integer(0, height - 1),

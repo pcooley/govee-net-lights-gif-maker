@@ -59,7 +59,10 @@ test('compact import supports append, replace, undo and repair without damaging 
   await expect(page.locator('#frame-count')).toHaveText('20 frames');
   const expected=await page.evaluate(art=>loadPromptArt(JSON.stringify(art)),walking.expected(40,12));
   expect(await page.evaluate(()=>frames)).toEqual(expected);
-  await page.reload();expect(await page.evaluate(()=>frames)).toEqual(expected);
+  await page.evaluate(async()=>{await pendingSave;});
+  await page.reload();
+  await page.evaluate(async()=>{await projectsReady;});
+  expect(await page.evaluate(()=>frames)).toEqual(expected);
   const pending=page.waitForEvent('download');await page.locator('#recent-projects').selectOption('download');
   const backup=await readFile(await(await pending).path());
   expect(backup.length).toBeGreaterThan(0);

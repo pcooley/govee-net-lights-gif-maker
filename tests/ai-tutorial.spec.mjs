@@ -75,7 +75,7 @@ test('completes a one-idea animation without the tutorial at 320 pixels', async 
   const idea = page.getByRole('textbox', { name: 'What should appear and how should it move?' });
   const copy = page.getByRole('button', { name: 'Copy AI prompt', exact: true });
   await idea.fill('A blue dot moves across the net');
-  for (const control of [page.getByLabel('Format'), page.locator('[data-story="seconds"]'), page.locator('#advanced > summary'), copy]) {
+  for (const control of [page.getByLabel('Format', { exact: true }), page.locator('[data-story="seconds"]'), page.locator('#advanced > summary'), copy]) {
     await page.keyboard.press('Tab');
     await expect(control).toBeFocused();
   }
