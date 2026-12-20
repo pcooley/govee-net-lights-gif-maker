@@ -193,3 +193,5 @@ function compactArtToV1(art, width, height) {
     return runs;
   }) };
 }
+
+if (typeof module === 'object' && module.exports) module.exports = { renderCompactArt };
