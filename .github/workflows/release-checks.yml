@@ -41,6 +41,9 @@ jobs:
       - name: Install headless Chromium
         run: npx --no-install playwright install --with-deps chromium --only-shell
 
+      - name: Repeat interrupted migration
+        run: npm run test:browser -- tests/project-storage.spec.mjs -g "migration retries" --repeat-each=25 --trace retain-on-failure
+
       - name: Run browser integration tests
         run: npm run test:browser -- tests --trace retain-on-failure
 
