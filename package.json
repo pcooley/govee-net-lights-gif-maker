@@ -10,8 +10,8 @@
     "test:browser": "playwright test --workers=1"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "gifuct-js": "2.1.2",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   }
 }
