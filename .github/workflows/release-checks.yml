@@ -47,6 +47,19 @@ jobs:
       - name: Run browser integration tests
         run: npm run test:browser -- tests --trace retain-on-failure
 
+      - name: Exercise the hosted smoke against the PR preview
+        env:
+          NETLIGHT_SMOKE_URL: https://test-quality-milestone-6-govee-net-lights-gif-maker.pcooley.workers.dev/
+        run: |
+          for attempt in {1..24}; do
+            if curl -fsS --max-time 5 "$NETLIGHT_SMOKE_URL" -o /dev/null; then
+              npm run test:browser -- tests/hosted-editor.spec.mjs --trace retain-on-failure
+              exit
+            fi
+            sleep 10
+          done
+          exit 1
+
       - name: Upload browser failure evidence
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
