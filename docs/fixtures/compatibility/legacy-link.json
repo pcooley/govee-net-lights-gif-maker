@@ -1,0 +1,26 @@
+{
+  "producer": {
+    "tag": "v1.3.13",
+    "commit": "d9c1ac0a5466662d53741307041e8e9e0b5b5910",
+    "source": "dist/animation-link.js v1 gzip envelope",
+    "kind": "reconstructed"
+  },
+  "payload": "#animation=v1.H4sIAAAAAAAA_zWNwQrCMBBEfyWs1x4SU0S8WSH4D0sO0UYpNklp46nk3zupCHuYNwNvVwqp9yNdBN1PZ6WoEfSaFnBb0-yCv6VvzCiOKFwcgstDiuCVJjf6nP2er1VxMEZrKauk21lrY8AFxcM9P-8Zrh4L27-9vmJm2QgcLBYLs_phB7SlbMKGKvOlAAAA",
+  "expected": {
+    "model": "H6811",
+    "width": 40,
+    "height": 12,
+    "fps": 4,
+    "frameCount": 2,
+    "samples": [
+      [
+        16724736,
+        0
+      ],
+      [
+        0,
+        3407616
+      ]
+    ]
+  }
+}

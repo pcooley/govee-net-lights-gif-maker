@@ -1,0 +1,63 @@
+{
+  "producer": {
+    "tag": "v1.3.13",
+    "commit": "d9c1ac0a5466662d53741307041e8e9e0b5b5910",
+    "source": "dist/schemas/animation-v2.schema.json and compact reader",
+    "kind": "reconstructed"
+  },
+  "payload": {
+    "format": "netlight-studio-animation",
+    "version": 2,
+    "palette": {
+      "A": "#FF3300",
+      "B": "#33FF00"
+    },
+    "background": [],
+    "frameCount": 2,
+    "sprites": {
+      "red": [
+        "A"
+      ],
+      "green": [
+        "B"
+      ]
+    },
+    "tracks": [
+      {
+        "from": 1,
+        "to": 2,
+        "keys": [
+          [
+            1,
+            0,
+            0,
+            "red"
+          ],
+          [
+            2,
+            1,
+            0,
+            "green"
+          ]
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "model": "H6811",
+    "width": 40,
+    "height": 12,
+    "fps": 4,
+    "frameCount": 2,
+    "samples": [
+      [
+        16724736,
+        0
+      ],
+      [
+        0,
+        3407616
+      ]
+    ]
+  }
+}
