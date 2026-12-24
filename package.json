@@ -11,10 +11,10 @@
     "test:worker-runtime": "node --test worker/prompt-inspiration.runtime.test.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "esbuild": "0.28.2",
     "gifuct-js": "2.1.2",
-    "miniflare": "5.20261208.1",
-    "wrangler": "4.173.1"
+    "miniflare": "5.20261216.0",
+    "wrangler": "4.176.0"
   }
 }
