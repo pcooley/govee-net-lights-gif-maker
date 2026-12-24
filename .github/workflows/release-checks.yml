@@ -38,6 +38,9 @@ jobs:
       - name: Validate static assets and Node tests
         run: npm run validate:fast
 
+      - name: Validate the local Worker runtime
+        run: npm run test:worker-runtime
+
       - name: Install headless Chromium
         run: npx --no-install playwright install --with-deps chromium --only-shell
 

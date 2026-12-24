@@ -84,7 +84,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           for attempt in {1..6}; do
-            if node scripts/verify-production.mjs "$SITE_URL" && python3 scripts/check-discovery.py https://netlightstudio.com/; then
+            if node scripts/verify-production.mjs "$SITE_URL" &&
+               node scripts/verify-production.mjs https://netlightstudio.com/ &&
+               python3 scripts/check-discovery.py https://netlightstudio.com/; then
               printf '\nVerified the release marker, homepage, editor assets, robots.txt, and sitemap.\n' >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -94,3 +96,20 @@ jobs:
           printf '\nVerification failed. See the job log for the failing check and the Cloudflare deployments link above.\n' >> "$GITHUB_STEP_SUMMARY"
           echo '::error::Production failed release verification. See the workflow summary for the Cloudflare deployments link.'
           exit 1
+
+      - name: Install Chromium for production smoke
+        run: npx --no-install playwright install --with-deps chromium --only-shell
+
+      - name: Smoke-test the public editor
+        env:
+          NETLIGHT_SMOKE_URL: https://netlightstudio.com/
+        run: npm run test:browser -- tests/hosted-editor.spec.mjs --trace retain-on-failure
+
+      - name: Upload production smoke failure evidence
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: production-smoke-failure
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 5

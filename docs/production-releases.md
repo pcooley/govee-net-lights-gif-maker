@@ -22,3 +22,14 @@ Cloudflare may block rollback if a required binding no longer exists or a Durabl
 ## Diagnose AI inspiration separately
 
 The release check makes no live AI calls. The editor and GIF export can work even when the optional AI inspiration service is degraded. For an AI-specific report, use Cloudflare Worker request logs if available and look for `/api/prompt-inspiration` status codes. HTTP 429 means the IP limit or daily quota was reached. HTTP 502 means the model returned unusable output. HTTP 503 means the service or one of its bindings was unavailable. The editor can fall back to built-in ideas in all three cases.
+
+### Hosted editor smoke
+
+Set `NETLIGHT_SMOKE_URL` to an HTTPS Cloudflare preview URL and run
+`npm run test:browser -- tests/hosted-editor.spec.mjs`. The tag workflow runs
+the same smoke on the public origin after verifying both hosts. A smoke failure
+fails the release verification and retains the trace. Follow the rollback steps
+above if the deployed release needs to be restored.
+
+Run `npm run test:worker-runtime` for the isolated inspiration HTTP and SQLite
+checks. The suite uses local workerd and synthetic inference.
