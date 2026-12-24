@@ -84,7 +84,21 @@ test('migration retries incomplete entries, retains backups and never resurrects
   });
   await page.reload();
   expect((await list(page)).projects).toHaveLength(0);
+  expect(await page.evaluate(() => projectStore.migrated('recent:original'))).toBeFalsy();
   await page.reload();
+  await ready(page);
+  const restored = await page.evaluate(async () => {
+    const { active, projects } = await projectStore.list();
+    return {
+      active: active.H6811,
+      projects: projects.map(entry => entry.id),
+      migrated: await projectStore.migrated('recent:original'),
+      response: projects.some(entry => entry.id === 'original')
+        ? (await projectStore.read('original')).response
+        : null
+    };
+  });
+  expect(restored).toEqual({ active: 'original', projects: ['original'], migrated: true, response: 'draft' });
   await expect(page.locator('#storage-warning')).toContainText('bad.gif');
   await expect(page.locator('#art-data')).toHaveValue('draft');
   expect(await page.evaluate(() => frames[0][0])).toBe(123);

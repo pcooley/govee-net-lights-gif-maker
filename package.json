@@ -5,7 +5,9 @@
     "node": ">=26"
   },
   "scripts": {
-    "validate": "sh scripts/validate.sh"
+    "validate": "sh scripts/validate.sh",
+    "validate:fast": "sh scripts/validate-fast.sh",
+    "test:browser": "playwright test --workers=1"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
