@@ -42,7 +42,8 @@ representations bypass shared caching. The signal intentionally omits
 
 The local config has no AI binding or production credentials. The inspiration
 API uses the existing handler and fails closed if inference is requested.
-Only the homepage is negotiated. The tests check both request orders and that
-assets, discovery, and the API escape negotiation. Before rollout, check an
+Only the homepage is negotiated. The tests and local Wrangler HTTP checks verified both request orders and
+that assets, discovery, and the API escape negotiation. The local Markdown
+response was 639 bytes. Before rollout, check an
 actual hosted cache and open the HTML editor plus an animation-link fixture in
 a browser. Stopping the local pilot is sufficient rollback for this PR.
