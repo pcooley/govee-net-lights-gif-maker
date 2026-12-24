@@ -19,7 +19,23 @@ To run the editor locally, download or clone this repository and open `dist/inde
 
 Use Node.js 26 or later and Python 3.12 or later. `.nvmrc` and `.python-version` pin the versions CI validates and releases with, so `nvm use` and `pyenv local` select them; `package.json` records the Node range. If the manager reports the pinned version is not installed, run `nvm install` or `pyenv install 3.12` first — otherwise `python3` fails outright, because the committed `.python-version` overrides the interpreter it would use. Node 24 and earlier still run the editor and the scripts, but they are outside the tested range and `npm run validate` stops early below 26. Python 3.11 reaches end of life in October 2027 and 3.10 is already past it, so 3.12 is the floor. Install the test tools once with `npm ci` and `npx playwright install chromium --only-shell`. On Linux, add `--with-deps` to install Chromium's system dependencies if needed.
 
-Run `npm run validate` from the repository root. GitHub runs the same command for pull requests and tagged releases. The import and GIF export tests use a deterministic fixture and run without a live AI service or physical lights.
+Run `npm run validate` from the repository root. GitHub runs both phases for pull requests and tagged releases. The import and GIF export tests use a deterministic fixture and run without a live AI service or physical lights.
+
+For a quick check, run `npm run validate:fast` after installing dependencies.
+It covers syntax, static assets, discovery, and Node tests without Chromium.
+Use the focused browser command after installing Chromium.
+
+| Change | Focused command |
+| --- | --- |
+| Renderer or animation schema | `node --test scripts/compact-art.test.mjs` |
+| Saved projects and migration | `npm run test:browser -- tests/project-storage.spec.mjs -g "migration retries"` |
+| GIF import or export | `npm run test:browser -- tests/import-gif.spec.mjs tests/net-model.spec.mjs` |
+| Inspiration Worker | `node --test worker/prompt-inspiration.test.mjs` |
+
+Run `npm run validate` before opening a PR. CI keeps the full browser suite.
+For a browser failure in CI, use the spec and test title printed in the log with
+`npm run test:browser -- <spec> -g "<test title>"`. The failure artifact contains
+the first failed attempt's trace.
 
 ## Production releases
 
