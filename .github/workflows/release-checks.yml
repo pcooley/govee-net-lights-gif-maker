@@ -35,8 +35,20 @@ jobs:
       - name: Install test dependencies
         run: npm ci
 
+      - name: Validate static assets and Node tests
+        run: npm run validate:fast
+
       - name: Install headless Chromium
         run: npx --no-install playwright install --with-deps chromium --only-shell
 
-      - name: Validate site and exercise GIF export
-        run: npm run validate
+      - name: Run browser integration tests
+        run: npm run test:browser -- tests --trace retain-on-failure
+
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: browser-test-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 5
