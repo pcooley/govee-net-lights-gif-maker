@@ -6,6 +6,10 @@
 
 <!-- Briefly describe the change and the expected result the reviewer should see. -->
 
+## Compatibility
+
+<!-- If a released contract changes, link the issue and maintainer approval and describe the migration, recovery, and release notes. See docs/compatibility.md. -->
+
 ## Local checks
 
 <!-- List the commands run and their results. -->

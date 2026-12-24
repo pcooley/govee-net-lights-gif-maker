@@ -1,0 +1,70 @@
+{
+  "producer": {
+    "tag": "v1.2.0",
+    "commit": "5e4d5da1f65f99aa8e94749cd587a2beb62b96b1",
+    "source": "dist/studio.js v2 backup envelope and dist/project-codec.js packed rows",
+    "kind": "reconstructed"
+  },
+  "payload": {
+    "format": "netlight-studio-project",
+    "version": 2,
+    "project": {
+      "frames": {
+        "codec": 1,
+        "width": 40,
+        "height": 12,
+        "count": 2,
+        "bits": 4,
+        "palette": [
+          0,
+          16724736,
+          3407616
+        ],
+        "encoding": "gzip",
+        "data": "H4sIAAAAAAAA/xNgGFmAaaAdQGcAACxdgmDgAQAA"
+      },
+      "frameNames": [
+        "First",
+        "Second"
+      ],
+      "selected": 1,
+      "fps": 4,
+      "mode": "draw",
+      "draft": {
+        "art-prompt": "Frozen winter draft",
+        "theme": "",
+        "effect": "",
+        "preset-category": "",
+        "preset-placement": "",
+        "scroll-message": "",
+        "scroll-color": "",
+        "scroll-speed": "",
+        "scroll-intensity": "",
+        "scroll-category": "",
+        "scroll-effect": ""
+      },
+      "response": "Frozen response"
+    },
+    "filename": "Frozen.gif",
+    "model": "H6811"
+  },
+  "expected": {
+    "model": "H6811",
+    "width": 40,
+    "height": 12,
+    "fps": 4,
+    "frameCount": 2,
+    "samples": [
+      [
+        16724736,
+        0
+      ],
+      [
+        0,
+        3407616
+      ]
+    ],
+    "draft": "Frozen winter draft",
+    "selected": 1
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "producer": {
+    "tag": "v1.2.0",
+    "commit": "5e4d5da1f65f99aa8e94749cd587a2beb62b96b1",
+    "source": "dist/studio.js literal animation reader",
+    "kind": "reconstructed"
+  },
+  "payload": {
+    "palette": {
+      "A": "#FF3300",
+      "B": "#33FF00"
+    },
+    "background": [],
+    "frames": [
+      [
+        [
+          0,
+          0,
+          "A"
+        ]
+      ],
+      [
+        [
+          1,
+          0,
+          "B"
+        ]
+      ]
+    ]
+  },
+  "expected": {
+    "model": "H6811",
+    "width": 40,
+    "height": 12,
+    "fps": 4,
+    "frameCount": 2,
+    "samples": [
+      [
+        16724736,
+        0
+      ],
+      [
+        0,
+        3407616
+      ]
+    ]
+  }
+}
